@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/goforj/queue v0.3.1
 	github.com/hibiken/asynq v0.26.0
-	github.com/redis/go-redis/v9 v9.23.0
+	github.com/redis/go-redis/v9 v9.24.0
 )
 
 require (
