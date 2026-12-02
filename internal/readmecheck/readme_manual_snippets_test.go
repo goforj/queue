@@ -20,6 +20,7 @@ func TestReadmeManualSnippetsCompile(t *testing.T) {
 	// The helpers mirror curated manual README snippets that have drifted before,
 	// including Dispatch/WithContext(ctx).Dispatch and handler signatures.
 	_ = []any{
+		compileQuickStartQueueSnippet,
 		compileQuickStartWorkflowSnippet,
 		compileRunAsWorkerServiceSnippet,
 		compileJobBuilderOptionsSnippet,
@@ -55,6 +56,30 @@ func assertReadmeObserverSignatures(t *testing.T) {
 	if strings.Contains(manual, "Observer:") {
 		t.Fatal("README manual snippets must configure root observers with queue.WithObserver")
 	}
+}
+
+// compileQuickStartQueueSnippet pins the queue quick start to the supported dispatch and handler signatures.
+func compileQuickStartQueueSnippet(q *queue.Queue) {
+	if q == nil {
+		return
+	}
+	type EmailPayload struct {
+		To string `json:"to"`
+	}
+
+	q.Register("emails:send", func(ctx context.Context, m queue.Message) error {
+		var payload EmailPayload
+		_ = m.Bind(&payload)
+		return nil
+	})
+
+	_ = q.StartWorkers(context.Background())
+	defer q.Shutdown(context.Background())
+
+	_, _ = q.Dispatch(
+		queue.NewJob("emails:send").
+			Payload(EmailPayload{To: "user@example.com"}),
+	)
 }
 
 // compileQuickStartWorkflowSnippet pins the workflow quick start to the supported builder signatures.
