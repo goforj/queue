@@ -17,14 +17,11 @@
     <img src="https://img.shields.io/badge/unit_tests-1071-brightgreen" alt="Unit tests (executed count)">
     <img src="https://img.shields.io/badge/integration_tests-719-blue" alt="Integration tests (executed count)">
 <!-- test-count:embed:end -->
-</p>
-
 <!-- goforj:release-badges:start -->
-<p align="center">
   <a href="https://github.com/goforj/queue/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgoforj%2Fqueue%2Frelease-badges%2Frelease.json&amp;query=%24.count&amp;label=releases&amp;color=blue" alt="Published GitHub release count"></a>
   <a href="https://github.com/goforj/queue/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgoforj%2Fqueue%2Frelease-badges%2Frelease.json&amp;query=%24.display&amp;label=latest&amp;color=blue" alt="Latest published release or module tag"></a>
-</p>
 <!-- goforj:release-badges:end -->
+</p>
 
 ## Installation
 
