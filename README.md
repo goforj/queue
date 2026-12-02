@@ -47,35 +47,108 @@ Queue and its driver modules require Go 1.27 or newer. Projects on older Go rele
 ## Quick Start
 
 ```go
+package main
+
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/goforj/queue"
 )
 
+// Receipt holds the address the job needs.
+type Receipt struct {
+	Email string `json:"email"`
+}
+
+// main runs one receipt job in the dispatching process.
 func main() {
-	q, _ := queue.NewWorkerpool(
-		queue.WithWorkers(2), // optional; default: runtime.NumCPU() (min 1)
-	)
-	type EmailPayload struct {
-		To string `json:"to"`
+	// The sync queue runs the handler before Dispatch returns.
+	q, err := queue.NewSync()
+	if err != nil {
+		log.Fatal(err)
 	}
 
-	q.Register("emails:send", func(ctx context.Context, m queue.Message) error {
-		var payload EmailPayload
-		_ = m.Bind(&payload)
-		fmt.Println("send to", payload.To)
+	q.Register("receipt:send", func(_ context.Context, message queue.Message) error {
+		var payload Receipt
+		if err := message.Bind(&payload); err != nil {
+			return err
+		}
+		fmt.Println("Send receipt to", payload.Email)
+		// Output: Send receipt to alice@example.com
 		return nil
 	})
 
-	_ = q.StartWorkers(context.Background())
-	defer q.Shutdown(context.Background())
+	// Activate registered handlers before dispatching, even on the sync backend.
+	ctx := context.Background()
+	if err := q.StartWorkers(ctx); err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		if err := q.Shutdown(ctx); err != nil {
+			log.Print(err)
+		}
+	}()
 
-	_, _ = q.Dispatch(
-		queue.NewJob("emails:send").
-			Payload(EmailPayload{To: "user@example.com"}),
-	)
+	// Dispatch carries the same payload when you switch to a worker backend.
+	job := queue.NewJob("receipt:send").Payload(Receipt{Email: "alice@example.com"})
+
+	if _, err := q.Dispatch(job); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+### Run jobs in background workers
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/goforj/queue"
+)
+
+// Receipt holds the address the job needs.
+type Receipt struct {
+	Email string `json:"email"`
+}
+
+// main runs the same job in a background worker.
+func main() {
+	ctx := context.Background()
+	q, err := queue.NewWorkerpool(queue.WithWorkers(2))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	q.Register("receipt:send", func(_ context.Context, message queue.Message) error {
+		var payload Receipt
+		if err := message.Bind(&payload); err != nil {
+			return err
+		}
+		fmt.Println("Send receipt to", payload.Email)
+		// Output: Send receipt to alice@example.com
+		return nil
+	})
+
+	// Start workers before dispatching jobs to the pool.
+	if err := q.StartWorkers(ctx); err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		if err := q.Shutdown(ctx); err != nil {
+			log.Print(err)
+		}
+	}()
+	job := queue.NewJob("receipt:send").Payload(Receipt{Email: "alice@example.com"})
+	if _, err := q.Dispatch(job); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
