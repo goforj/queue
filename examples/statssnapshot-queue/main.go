@@ -26,5 +26,5 @@ func main() {
 	snapshot := collector.Snapshot()
 	counters, ok := snapshot.Queue("default")
 	fmt.Println(ok, counters.Pending)
-	// Output: true 1
+	// true 1
 }

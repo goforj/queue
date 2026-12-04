@@ -17,5 +17,5 @@ func main() {
 	fake := queue.NewFake()
 	q := fake.Workers(4)
 	fmt.Println(q != nil)
-	// Output: true
+	// true
 }

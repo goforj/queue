@@ -20,5 +20,5 @@ func main() {
 	_ = queue.Resume(context.Background(), q, "default")
 	snapshot, _ := queue.Snapshot(context.Background(), q, nil)
 	fmt.Println(snapshot.Paused("default"))
-	// Output: 0
+	// 0
 }

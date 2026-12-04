@@ -22,5 +22,5 @@ func main() {
 	)
 	records := fake.Records()
 	fmt.Println(len(records), records[0].Queue, records[0].Job.Type)
-	// Output: 1 critical emails:send
+	// 1 critical emails:send
 }

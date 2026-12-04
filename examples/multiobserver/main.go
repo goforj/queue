@@ -22,5 +22,5 @@ func main() {
 	)
 	observer.Observe(context.Background(), queue.Event{Kind: queue.EventEnqueueAccepted})
 	fmt.Println(len(events))
-	// Output: 1
+	// 1
 }

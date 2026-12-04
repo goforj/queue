@@ -42,7 +42,7 @@ func timelineDuration(window QueueHistoryWindow) time.Duration {
 //	}
 //	points := queue.TimelineHistoryFromSnapshot(snapshot, "default", queue.QueueHistoryHour)
 //	fmt.Println(len(points) >= 1)
-//	// Output: true
+//	// true
 func TimelineHistoryFromSnapshot(snapshot StatsSnapshot, queueName string, window QueueHistoryWindow) []QueueHistoryPoint {
 	return defaultHistoryTimeline.recordAndRead(snapshot, normalizeQueueName(queueName), window, time.Now())
 }

@@ -20,5 +20,5 @@ func main() {
 		},
 	}
 	fmt.Println(snapshot.RetryCount("default"))
-	// Output: 1
+	// 1
 }

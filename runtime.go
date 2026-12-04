@@ -440,7 +440,7 @@ func (r *Queue) Register(jobType string, handler func(context.Context, Message) 
 //		return
 //	}
 //	fmt.Println(q.Driver())
-//	// Output: sync
+//	// sync
 func (r *Queue) Driver() Driver {
 	if r == nil || r.q == nil {
 		return ""

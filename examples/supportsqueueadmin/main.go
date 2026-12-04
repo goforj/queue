@@ -20,5 +20,5 @@ func main() {
 		return
 	}
 	fmt.Println(queue.SupportsQueueAdmin(q))
-	// Output: true
+	// true
 }

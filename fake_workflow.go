@@ -315,7 +315,7 @@ func (f *FakeQueue) Batch(jobs ...Job) BatchBuilder {
 //	).OnQueue("workflow").Dispatch(context.Background())
 //	record := fake.ChainRecords()[0]
 //	fmt.Println(len(record.Nodes), record.Queue)
-//	// Output: 2 workflow
+//	// 2 workflow
 func (f *FakeQueue) ChainRecords() []ChainRecord {
 	f.state.mu.RLock()
 	defer f.state.mu.RUnlock()
@@ -341,7 +341,7 @@ func (f *FakeQueue) ChainRecords() []ChainRecord {
 //	).Name("nightly").AllowFailures().Dispatch(context.Background())
 //	record := fake.BatchRecords()[0]
 //	fmt.Println(record.Name, len(record.Jobs), record.AllowFailed)
-//	// Output: nightly 2 true
+//	// nightly 2 true
 func (f *FakeQueue) BatchRecords() []BatchRecord {
 	f.state.mu.RLock()
 	defer f.state.mu.RUnlock()

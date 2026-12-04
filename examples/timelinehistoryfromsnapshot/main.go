@@ -22,5 +22,5 @@ func main() {
 	}
 	points := queue.TimelineHistoryFromSnapshot(snapshot, "default", queue.QueueHistoryHour)
 	fmt.Println(len(points) >= 1)
-	// Output: true
+	// true
 }

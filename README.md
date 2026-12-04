@@ -76,7 +76,7 @@ func main() {
 			return err
 		}
 		fmt.Println("Send receipt to", payload.Email)
-		// Output: Send receipt to alice@example.com
+		// Send receipt to alice@example.com
 		return nil
 	})
 
@@ -132,7 +132,7 @@ func main() {
 			return err
 		}
 		fmt.Println("Send receipt to", payload.Email)
-		// Output: Send receipt to alice@example.com
+		// Send receipt to alice@example.com
 		return nil
 	})
 
@@ -782,7 +782,7 @@ Normalize returns a safe options payload with defaults applied.
 opts := queue.ListJobsOptions{Queue: "", State: "", Page: 0, PageSize: 1000}
 normalized := opts.Normalize()
 fmt.Println(normalized.Queue, normalized.State, normalized.Page, normalized.PageSize)
-// Output: default pending 1 500
+// default pending 1 500
 ```
 
 #### <a id="queue-queuehistory"></a>QueueHistory
@@ -840,7 +840,7 @@ snapshot := queue.StatsSnapshot{
 }
 points := queue.SinglePointHistory(snapshot, "default")
 fmt.Println(len(points), points[0].Processed, points[0].Failed)
-// Output: 1 12 1
+// 1 12 1
 ```
 
 #### <a id="queue-supportsqueueadmin"></a>SupportsQueueAdmin
@@ -853,7 +853,7 @@ if err != nil {
 	return
 }
 fmt.Println(queue.SupportsQueueAdmin(q))
-// Output: true
+// true
 ```
 
 #### <a id="queue-timelinehistoryfromsnapshot"></a>TimelineHistoryFromSnapshot
@@ -869,7 +869,7 @@ snapshot := queue.StatsSnapshot{
 }
 points := queue.TimelineHistoryFromSnapshot(snapshot, "default", queue.QueueHistoryHour)
 fmt.Println(len(points) >= 1)
-// Output: true
+// true
 ```
 
 #### Constructors
@@ -1124,7 +1124,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Active("default"))
-// Output: 2
+// 2
 ```
 
 #### <a id="queue-statssnapshot-archived"></a>Archived
@@ -1138,7 +1138,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Archived("default"))
-// Output: 7
+// 7
 ```
 
 #### <a id="queue-statssnapshot-failed"></a>Failed
@@ -1152,7 +1152,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Failed("default"))
-// Output: 2
+// 2
 ```
 
 #### <a id="queue-multiobserver"></a>MultiObserver
@@ -1167,7 +1167,7 @@ observer := queue.MultiObserver(
 )
 observer.Observe(context.Background(), queue.Event{Kind: queue.EventEnqueueAccepted})
 fmt.Println(len(events))
-// Output: 1
+// 1
 ```
 
 #### <a id="queue-channelobserver-observe"></a>ChannelObserver.Observe
@@ -1243,7 +1243,7 @@ q, _ := queue.NewSync()
 _ = queue.Pause(context.Background(), q, "default")
 snapshot, _ := queue.Snapshot(context.Background(), q, nil)
 fmt.Println(snapshot.Paused("default"))
-// Output: 1
+// 1
 ```
 
 #### <a id="queue-statssnapshot-paused"></a>Paused
@@ -1260,7 +1260,7 @@ collector.Observe(context.Background(), queue.Event{
 })
 snapshot := collector.Snapshot()
 fmt.Println(snapshot.Paused("default"))
-// Output: 1
+// 1
 ```
 
 #### <a id="queue-statssnapshot-pending"></a>Pending
@@ -1274,7 +1274,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Pending("default"))
-// Output: 3
+// 3
 ```
 
 #### <a id="queue-statssnapshot-processed"></a>Processed
@@ -1288,7 +1288,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Processed("default"))
-// Output: 11
+// 11
 ```
 
 #### <a id="queue-statssnapshot-queue"></a>Queue
@@ -1306,7 +1306,7 @@ collector.Observe(context.Background(), queue.Event{
 snapshot := collector.Snapshot()
 counters, ok := snapshot.Queue("default")
 fmt.Println(ok, counters.Pending)
-// Output: true 1
+// true 1
 ```
 
 #### <a id="queue-statssnapshot-queues"></a>Queues
@@ -1324,7 +1324,7 @@ collector.Observe(context.Background(), queue.Event{
 snapshot := collector.Snapshot()
 names := snapshot.Queues()
 fmt.Println(len(names), names[0])
-// Output: 1 critical
+// 1 critical
 ```
 
 #### <a id="queue-ready"></a>Ready
@@ -1347,7 +1347,7 @@ _ = queue.Pause(context.Background(), q, "default")
 _ = queue.Resume(context.Background(), q, "default")
 snapshot, _ := queue.Snapshot(context.Background(), q, nil)
 fmt.Println(snapshot.Paused("default"))
-// Output: 0
+// 0
 ```
 
 #### <a id="queue-statssnapshot-retrycount"></a>RetryCount
@@ -1361,7 +1361,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.RetryCount("default"))
-// Output: 1
+// 1
 ```
 
 #### <a id="queue-safeobserve"></a>SafeObserve
@@ -1381,7 +1381,7 @@ snapshot := queue.StatsSnapshot{
 	},
 }
 fmt.Println(snapshot.Scheduled("default"))
-// Output: 4
+// 4
 ```
 
 #### <a id="queue-snapshot"></a>Snapshot
@@ -1393,7 +1393,7 @@ q, _ := queue.NewSync()
 snapshot, _ := q.Stats(context.Background())
 _, ok := snapshot.Queue("default")
 fmt.Println(ok)
-// Output: true
+// true
 ```
 
 #### <a id="queue-statscollector-snapshot"></a>StatsCollector.Snapshot
@@ -1429,7 +1429,6 @@ throughput, _ := snapshot.Throughput("default")
 fmt.Printf("queues=%v\n", snapshot.Queues())
 fmt.Printf("counters=%+v\n", counters)
 fmt.Printf("hour=%+v\n", throughput.Hour)
-// Output:
 // queues=[default]
 // counters={Pending:0 Active:0 Scheduled:0 Retry:0 Archived:0 Processed:1 Failed:0 Paused:0 AvgWait:0s AvgRun:12ms}
 // hour={Processed:1 Failed:0}
@@ -1442,7 +1441,7 @@ SupportsNativeStats reports whether a queue runtime exposes native stats snapsho
 ```go
 q, _ := queue.NewSync()
 fmt.Println(queue.SupportsNativeStats(q))
-// Output: true
+// true
 ```
 
 #### <a id="queue-supportspause"></a>SupportsPause
@@ -1452,7 +1451,7 @@ SupportsPause reports whether a queue runtime supports Pause/Resume.
 ```go
 q, _ := queue.NewSync()
 fmt.Println(queue.SupportsPause(q))
-// Output: true
+// true
 ```
 
 #### <a id="queue-statssnapshot-throughput"></a>Throughput
@@ -1470,7 +1469,7 @@ collector.Observe(context.Background(), queue.Event{
 snapshot := collector.Snapshot()
 throughput, ok := snapshot.Throughput("default")
 fmt.Printf("ok=%v hour=%+v day=%+v week=%+v\n", ok, throughput.Hour, throughput.Day, throughput.Week)
-// Output: ok=true hour={Processed:1 Failed:0} day={Processed:1 Failed:0} week={Processed:1 Failed:0}
+// ok=true hour={Processed:1 Failed:0} day={Processed:1 Failed:0} week={Processed:1 Failed:0}
 ```
 
 #### Other
@@ -1761,7 +1760,7 @@ if err != nil {
 	return
 }
 fmt.Println(q.Driver())
-// Output: sync
+// sync
 ```
 
 #### <a id="queue-queue-findbatch"></a>Queue.FindBatch
@@ -2594,7 +2593,7 @@ _, _ = fake.Batch(
 ).Name("nightly").AllowFailures().Dispatch(context.Background())
 record := fake.BatchRecords()[0]
 fmt.Println(record.Name, len(record.Jobs), record.AllowFailed)
-// Output: nightly 2 true
+// nightly 2 true
 ```
 
 #### <a id="queue-fakequeue-chain"></a>FakeQueue.Chain
@@ -2616,7 +2615,7 @@ _, _ = fake.Chain(
 ).OnQueue("workflow").Dispatch(context.Background())
 record := fake.ChainRecords()[0]
 fmt.Println(len(record.Nodes), record.Queue)
-// Output: 2 workflow
+// 2 workflow
 ```
 
 #### <a id="queue-fakequeue-dispatch"></a>FakeQueue.Dispatch
@@ -2658,7 +2657,7 @@ _ = fake.Dispatch(
 )
 records := fake.Records()
 fmt.Println(len(records), records[0].Queue, records[0].Job.Type)
-// Output: 1 critical emails:send
+// 1 critical emails:send
 ```
 
 #### <a id="queue-fakequeue-prune"></a>FakeQueue.Prune
@@ -2672,7 +2671,7 @@ Ready validates fake queue readiness.
 ```go
 fake := queue.NewFake()
 fmt.Println(fake.Ready(context.Background()) == nil)
-// Output: true
+// true
 ```
 
 #### <a id="queue-fakequeue-records"></a>FakeQueue.Records
@@ -2685,7 +2684,7 @@ fake := queue.NewFake()
 _ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
 records := fake.Records()
 fmt.Println(len(records), records[0].Job.Type)
-// Output: 1 emails:send
+// 1 emails:send
 ```
 
 #### <a id="queue-fakequeue-register"></a>FakeQueue.Register
@@ -2707,7 +2706,6 @@ _ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
 fmt.Println(len(fake.Records()))
 fake.Reset()
 fmt.Println(len(fake.Records()))
-// Output:
 // 1
 // 0
 ```
@@ -2742,7 +2740,7 @@ Workers preserves fluent lifecycle compatibility without creating workers.
 fake := queue.NewFake()
 q := fake.Workers(4)
 fmt.Println(q != nil)
-// Output: true
+// true
 ```
 <!-- api:embed:end -->
 

@@ -19,5 +19,5 @@ func main() {
 		return
 	}
 	fmt.Println(q.Driver())
-	// Output: sync
+	// sync
 }

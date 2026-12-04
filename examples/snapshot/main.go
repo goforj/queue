@@ -19,5 +19,5 @@ func main() {
 	snapshot, _ := q.Stats(context.Background())
 	_, ok := snapshot.Queue("default")
 	fmt.Println(ok)
-	// Output: true
+	// true
 }

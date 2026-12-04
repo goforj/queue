@@ -20,5 +20,5 @@ func main() {
 		},
 	}
 	fmt.Println(snapshot.Processed("default"))
-	// Output: 11
+	// 11
 }

@@ -20,5 +20,5 @@ func main() {
 		},
 	}
 	fmt.Println(snapshot.Scheduled("default"))
-	// Output: 4
+	// 4
 }

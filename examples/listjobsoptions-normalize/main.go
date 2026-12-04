@@ -17,5 +17,5 @@ func main() {
 	opts := queue.ListJobsOptions{Queue: "", State: "", Page: 0, PageSize: 1000}
 	normalized := opts.Normalize()
 	fmt.Println(normalized.Queue, normalized.State, normalized.Page, normalized.PageSize)
-	// Output: default pending 1 500
+	// default pending 1 500
 }

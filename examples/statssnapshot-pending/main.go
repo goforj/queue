@@ -20,5 +20,5 @@ func main() {
 		},
 	}
 	fmt.Println(snapshot.Pending("default"))
-	// Output: 3
+	// 3
 }

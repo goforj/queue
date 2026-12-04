@@ -25,5 +25,5 @@ func main() {
 	})
 	snapshot := collector.Snapshot()
 	fmt.Println(snapshot.Paused("default"))
-	// Output: 1
+	// 1
 }

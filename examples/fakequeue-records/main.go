@@ -19,5 +19,5 @@ func main() {
 	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
 	records := fake.Records()
 	fmt.Println(len(records), records[0].Job.Type)
-	// Output: 1 emails:send
+	// 1 emails:send
 }

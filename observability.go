@@ -228,7 +228,7 @@ type multiObserver struct {
 //	)
 //	observer.Observe(context.Background(), queue.Event{Kind: queue.EventEnqueueAccepted})
 //	fmt.Println(len(events))
-//	// Output: 1
+//	// 1
 func MultiObserver(observers ...Observer) Observer {
 	filtered := make([]Observer, 0, len(observers))
 	for _, observer := range observers {
@@ -346,7 +346,7 @@ type StatsSnapshot struct {
 //	snapshot := collector.Snapshot()
 //	counters, ok := snapshot.Queue("default")
 //	fmt.Println(ok, counters.Pending)
-//	// Output: true 1
+//	// true 1
 func (s StatsSnapshot) Queue(name string) (QueueCounters, bool) {
 	if s.ByQueue == nil {
 		return QueueCounters{}, false
@@ -370,7 +370,7 @@ func (s StatsSnapshot) Queue(name string) (QueueCounters, bool) {
 //	snapshot := collector.Snapshot()
 //	throughput, ok := snapshot.Throughput("default")
 //	fmt.Printf("ok=%v hour=%+v day=%+v week=%+v\n", ok, throughput.Hour, throughput.Day, throughput.Week)
-//	// Output: ok=true hour={Processed:1 Failed:0} day={Processed:1 Failed:0} week={Processed:1 Failed:0}
+//	// ok=true hour={Processed:1 Failed:0} day={Processed:1 Failed:0} week={Processed:1 Failed:0}
 func (s StatsSnapshot) Throughput(name string) (QueueThroughput, bool) {
 	if s.ThroughputByQueue == nil {
 		return QueueThroughput{}, false
@@ -394,7 +394,7 @@ func (s StatsSnapshot) Throughput(name string) (QueueThroughput, bool) {
 //	snapshot := collector.Snapshot()
 //	names := snapshot.Queues()
 //	fmt.Println(len(names), names[0])
-//	// Output: 1 critical
+//	// 1 critical
 func (s StatsSnapshot) Queues() []string {
 	if len(s.ByQueue) == 0 {
 		return nil
@@ -418,7 +418,7 @@ func (s StatsSnapshot) Queues() []string {
 //		},
 //	}
 //	fmt.Println(snapshot.Pending("default"))
-//	// Output: 3
+//	// 3
 func (s StatsSnapshot) Pending(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -438,7 +438,7 @@ func (s StatsSnapshot) Pending(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.Active("default"))
-//	// Output: 2
+//	// 2
 func (s StatsSnapshot) Active(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -458,7 +458,7 @@ func (s StatsSnapshot) Active(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.Scheduled("default"))
-//	// Output: 4
+//	// 4
 func (s StatsSnapshot) Scheduled(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -478,7 +478,7 @@ func (s StatsSnapshot) Scheduled(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.RetryCount("default"))
-//	// Output: 1
+//	// 1
 func (s StatsSnapshot) RetryCount(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -498,7 +498,7 @@ func (s StatsSnapshot) RetryCount(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.Archived("default"))
-//	// Output: 7
+//	// 7
 func (s StatsSnapshot) Archived(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -518,7 +518,7 @@ func (s StatsSnapshot) Archived(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.Processed("default"))
-//	// Output: 11
+//	// 11
 func (s StatsSnapshot) Processed(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -538,7 +538,7 @@ func (s StatsSnapshot) Processed(name string) int64 {
 //		},
 //	}
 //	fmt.Println(snapshot.Failed("default"))
-//	// Output: 2
+//	// 2
 func (s StatsSnapshot) Failed(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -561,7 +561,7 @@ func (s StatsSnapshot) Failed(name string) int64 {
 //	})
 //	snapshot := collector.Snapshot()
 //	fmt.Println(snapshot.Paused("default"))
-//	// Output: 1
+//	// 1
 func (s StatsSnapshot) Paused(name string) int64 {
 	counters, ok := s.Queue(name)
 	if !ok {
@@ -826,7 +826,6 @@ func (c *StatsCollector) Observe(ctx context.Context, event Event) {
 //	fmt.Printf("queues=%v\n", snapshot.Queues())
 //	fmt.Printf("counters=%+v\n", counters)
 //	fmt.Printf("hour=%+v\n", throughput.Hour)
-//	// Output:
 //	// queues=[default]
 //	// counters={Pending:0 Active:0 Scheduled:0 Retry:0 Archived:0 Processed:1 Failed:0 Paused:0 AvgWait:0s AvgRun:12ms}
 //	// hour={Processed:1 Failed:0}
@@ -1308,7 +1307,7 @@ func resolveQueueRuntime(v any) queueRuntime {
 //	_ = queue.Pause(context.Background(), q, "default")
 //	snapshot, _ := queue.Snapshot(context.Background(), q, nil)
 //	fmt.Println(snapshot.Paused("default"))
-//	// Output: 1
+//	// 1
 func Pause(ctx context.Context, q any, queueName string) error {
 	raw := resolveQueueRuntime(q)
 	controller, ok := raw.(QueueController)
@@ -1325,7 +1324,7 @@ func Pause(ctx context.Context, q any, queueName string) error {
 //
 //	q, _ := queue.NewSync()
 //	fmt.Println(queue.SupportsPause(q))
-//	// Output: true
+//	// true
 func SupportsPause(q any) bool {
 	raw := resolveQueueRuntime(q)
 	if raw == nil {
@@ -1342,7 +1341,7 @@ func SupportsPause(q any) bool {
 //
 //	q, _ := queue.NewSync()
 //	fmt.Println(queue.SupportsNativeStats(q))
-//	// Output: true
+//	// true
 func SupportsNativeStats(q any) bool {
 	raw := resolveQueueRuntime(q)
 	if raw == nil {
@@ -1362,7 +1361,7 @@ func SupportsNativeStats(q any) bool {
 //	_ = queue.Resume(context.Background(), q, "default")
 //	snapshot, _ := queue.Snapshot(context.Background(), q, nil)
 //	fmt.Println(snapshot.Paused("default"))
-//	// Output: 0
+//	// 0
 func Resume(ctx context.Context, q any, queueName string) error {
 	raw := resolveQueueRuntime(q)
 	controller, ok := raw.(QueueController)
@@ -1381,7 +1380,7 @@ func Resume(ctx context.Context, q any, queueName string) error {
 //	snapshot, _ := q.Stats(context.Background())
 //	_, ok := snapshot.Queue("default")
 //	fmt.Println(ok)
-//	// Output: true
+//	// true
 func Snapshot(ctx context.Context, q any, collector *StatsCollector) (StatsSnapshot, error) {
 	raw := resolveQueueRuntime(q)
 	if provider, ok := raw.(StatsProvider); ok {

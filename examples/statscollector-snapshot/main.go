@@ -44,7 +44,6 @@ func main() {
 	fmt.Printf("queues=%v\n", snapshot.Queues())
 	fmt.Printf("counters=%+v\n", counters)
 	fmt.Printf("hour=%+v\n", throughput.Hour)
-	// Output:
 	// queues=[default]
 	// counters={Pending:0 Active:0 Scheduled:0 Retry:0 Archived:0 Processed:1 Failed:0 Paused:0 AvgWait:0s AvgRun:12ms}
 	// hour={Processed:1 Failed:0}

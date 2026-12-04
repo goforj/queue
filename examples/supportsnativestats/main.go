@@ -16,5 +16,5 @@ func main() {
 	// Example: check native stats support
 	q, _ := queue.NewSync()
 	fmt.Println(queue.SupportsNativeStats(q))
-	// Output: true
+	// true
 }

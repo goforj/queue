@@ -47,7 +47,7 @@ type fakeQueueState struct {
 //	)
 //	records := fake.Records()
 //	fmt.Println(len(records), records[0].Queue, records[0].Job.Type)
-//	// Output: 1 critical emails:send
+//	// 1 critical emails:send
 func NewFake() *FakeQueue {
 	fake := &FakeQueue{
 		state: &fakeQueueState{
@@ -165,7 +165,7 @@ func (f *FakeQueue) StartWorkers(context.Context) error { return nil }
 //	fake := queue.NewFake()
 //	q := fake.Workers(4)
 //	fmt.Println(q != nil)
-//	// Output: true
+//	// true
 func (f *FakeQueue) Workers(int) queueRuntime { return f }
 
 // Shutdown is a compatibility no-op because the recording fake owns no worker resources.
@@ -185,7 +185,7 @@ func (f *FakeQueue) Shutdown(context.Context) error { return nil }
 //
 //	fake := queue.NewFake()
 //	fmt.Println(fake.Ready(context.Background()) == nil)
-//	// Output: true
+//	// true
 func (f *FakeQueue) Ready(ctx context.Context) error {
 	if ctx == nil {
 		return nil
@@ -255,7 +255,6 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 //	fmt.Println(len(fake.Records()))
 //	fake.Reset()
 //	fmt.Println(len(fake.Records()))
-//	// Output:
 //	// 1
 //	// 0
 func (f *FakeQueue) Reset() {
@@ -277,7 +276,7 @@ func (f *FakeQueue) Reset() {
 //	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
 //	records := fake.Records()
 //	fmt.Println(len(records), records[0].Job.Type)
-//	// Output: 1 emails:send
+//	// 1 emails:send
 func (f *FakeQueue) Records() []DispatchRecord {
 	f.state.mu.RLock()
 	defer f.state.mu.RUnlock()

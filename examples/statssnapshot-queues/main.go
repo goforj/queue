@@ -26,5 +26,5 @@ func main() {
 	snapshot := collector.Snapshot()
 	names := snapshot.Queues()
 	fmt.Println(len(names), names[0])
-	// Output: 1 critical
+	// 1 critical
 }

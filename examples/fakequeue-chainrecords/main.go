@@ -22,5 +22,5 @@ func main() {
 	).OnQueue("workflow").Dispatch(context.Background())
 	record := fake.ChainRecords()[0]
 	fmt.Println(len(record.Nodes), record.Queue)
-	// Output: 2 workflow
+	// 2 workflow
 }

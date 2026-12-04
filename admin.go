@@ -47,7 +47,7 @@ type ListJobsOptions struct {
 //	opts := queue.ListJobsOptions{Queue: "", State: "", Page: 0, PageSize: 1000}
 //	normalized := opts.Normalize()
 //	fmt.Println(normalized.Queue, normalized.State, normalized.Page, normalized.PageSize)
-//	// Output: default pending 1 500
+//	// default pending 1 500
 func (o ListJobsOptions) Normalize() ListJobsOptions {
 	if o.Queue == "" {
 		o.Queue = "default"
@@ -129,7 +129,7 @@ var ErrQueueAdminUnsupported = errors.New("queue admin is not supported by this 
 //		return
 //	}
 //	fmt.Println(queue.SupportsQueueAdmin(q))
-//	// Output: true
+//	// true
 func SupportsQueueAdmin(q any) bool {
 	return resolveQueueAdmin(q) != nil
 }
@@ -589,7 +589,7 @@ func singlePointHistory(snapshot StatsSnapshot, queueName string) []QueueHistory
 //	}
 //	points := queue.SinglePointHistory(snapshot, "default")
 //	fmt.Println(len(points), points[0].Processed, points[0].Failed)
-//	// Output: 1 12 1
+//	// 1 12 1
 func SinglePointHistory(snapshot StatsSnapshot, queueName string) []QueueHistoryPoint {
 	return singlePointHistory(snapshot, queueName)
 }

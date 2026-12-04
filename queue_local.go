@@ -86,7 +86,7 @@ func newLocalQueueWithConfig(driver Driver, cfg WorkerpoolConfig) *localQueue {
 //		return
 //	}
 //	fmt.Println(q.Driver())
-//	// Output: sync
+//	// sync
 func (d *localQueue) Driver() Driver {
 	return d.driver
 }

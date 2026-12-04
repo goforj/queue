@@ -22,5 +22,5 @@ func main() {
 	}
 	points := queue.SinglePointHistory(snapshot, "default")
 	fmt.Println(len(points), points[0].Processed, points[0].Failed)
-	// Output: 1 12 1
+	// 1 12 1
 }

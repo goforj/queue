@@ -19,7 +19,6 @@ func main() {
 	fmt.Println(len(fake.Records()))
 	fake.Reset()
 	fmt.Println(len(fake.Records()))
-	// Output:
 	// 1
 	// 0
 }

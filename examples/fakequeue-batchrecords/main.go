@@ -22,5 +22,5 @@ func main() {
 	).Name("nightly").AllowFailures().Dispatch(context.Background())
 	record := fake.BatchRecords()[0]
 	fmt.Println(record.Name, len(record.Jobs), record.AllowFailed)
-	// Output: nightly 2 true
+	// nightly 2 true
 }
