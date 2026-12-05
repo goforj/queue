@@ -498,17 +498,18 @@ func toStoredJob(job Job) (StoredJob, error) {
 }
 
 type envelope struct {
-	SchemaVersion int       `json:"schema_version"`
-	DispatchID    string    `json:"dispatch_id"`
-	Kind          string    `json:"kind"`
-	JobID         string    `json:"job_id"`
-	ChainID       string    `json:"chain_id,omitempty"`
-	BatchID       string    `json:"batch_id,omitempty"`
-	NodeID        string    `json:"node_id,omitempty"`
-	Attempt       int       `json:"attempt"`
-	Job           StoredJob `json:"job"`
-	CallbackKind  string    `json:"callback_kind,omitempty"`
-	Error         string    `json:"error,omitempty"`
+	Context       json.RawMessage `json:"context,omitempty"`
+	SchemaVersion int             `json:"schema_version"`
+	DispatchID    string          `json:"dispatch_id"`
+	Kind          string          `json:"kind"`
+	JobID         string          `json:"job_id"`
+	ChainID       string          `json:"chain_id,omitempty"`
+	BatchID       string          `json:"batch_id,omitempty"`
+	NodeID        string          `json:"node_id,omitempty"`
+	Attempt       int             `json:"attempt"`
+	Job           StoredJob       `json:"job"`
+	CallbackKind  string          `json:"callback_kind,omitempty"`
+	Error         string          `json:"error,omitempty"`
 }
 
 // newID creates correlation identifiers with the legacy prefix and random hexadecimal shape.

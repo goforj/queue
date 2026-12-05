@@ -488,3 +488,32 @@ func TestRedisWorkerReplacementDecoratorPreservesTransportDelivery(t *testing.T)
 		}
 	}
 }
+
+// TestRedisWorkerPreparesContextBeforeObservation verifies delivery metadata reaches the native worker hooks.
+func TestRedisWorkerPreparesContextBeforeObservation(t *testing.T) {
+	type traceKey struct{}
+	var observed bool
+	worker := newRedisWorker(&serverStub{}, backend.NewServeMux(), queue.ObserverFunc(func(ctx context.Context, event queue.Event) {
+		if event.Kind == queue.EventProcessStarted {
+			observed = ctx.Value(traceKey{}) == "trace"
+		}
+	}))
+	worker.SetHandlerContextPreparer(func(ctx context.Context, delivery queue.Job) context.Context {
+		return context.WithValue(ctx, traceKey{}, queue.DriverMetadata(delivery).Context)
+	})
+	payload := backend.NewTaskWithHeaders("reports:build", nil, map[string]string{
+		redisDriverJobMetadataHeader: `{"schema_version":1,"context":"trace"}`,
+	})
+	err := worker.processTask(t.Context(), payload, func(ctx context.Context, _ queue.Job) error {
+		if ctx.Value(traceKey{}) != "trace" {
+			t.Error("handler did not see the delivery trace")
+		}
+		return nil
+	}, redisTransportDelivery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !observed {
+		t.Fatal("process observer did not see the delivery trace")
+	}
+}

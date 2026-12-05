@@ -9,28 +9,31 @@ import (
 	"time"
 
 	"github.com/goforj/queue/busruntime"
+	"github.com/goforj/queue/internal/contextpropagation"
 )
 
 // JobConfig supplies execution policy independently of a workflow coordinator.
 type JobConfig struct {
-	TranslateError func(error) error
-	PanicError     func(any) error
-	Clock          func() time.Time
-	Observer       Observer
-	Middlewares    []Middleware
+	ContextPropagator contextpropagation.Propagator
+	TranslateError    func(error) error
+	PanicError        func(any) error
+	Clock             func() time.Time
+	Observer          Observer
+	Middlewares       []Middleware
 }
 
 // Jobs owns ordinary delivery and the executor shared by portable coordinators.
 // Constructing it does not allocate workflow state or install chain/batch routes.
 type Jobs struct {
-	translateError func(error) error
-	panicError     func(any) error
-	q              busruntime.Runtime
-	now            func() time.Time
-	observer       Observer
-	handlerMu      sync.RWMutex
-	handlers       map[string]Handler
-	middlewares    []Middleware
+	contextPropagator contextpropagation.Propagator
+	translateError    func(error) error
+	panicError        func(any) error
+	q                 busruntime.Runtime
+	now               func() time.Time
+	observer          Observer
+	handlerMu         sync.RWMutex
+	handlers          map[string]Handler
+	middlewares       []Middleware
 }
 
 // NewJobs installs only the retained ordinary envelope route; canonical routes
@@ -41,11 +44,12 @@ func NewJobs(q any, cfg JobConfig) (*Jobs, error) {
 		return nil, err
 	}
 	r := &Jobs{translateError: cfg.TranslateError, panicError: cfg.PanicError,
-		q:           qr,
-		now:         time.Now,
-		observer:    cfg.Observer,
-		handlers:    make(map[string]Handler),
-		middlewares: append([]Middleware(nil), cfg.Middlewares...),
+		q:                 qr,
+		contextPropagator: cfg.ContextPropagator,
+		now:               time.Now,
+		observer:          cfg.Observer,
+		handlers:          make(map[string]Handler),
+		middlewares:       append([]Middleware(nil), cfg.Middlewares...),
 	}
 	if cfg.Clock != nil {
 		r.now = cfg.Clock
@@ -141,6 +145,7 @@ func (r *Jobs) Shutdown(ctx context.Context) error { return r.q.Shutdown(ctx) }
 
 // dispatchEnvelope serializes one workflow delivery onto the underlying queue runtime.
 func (r *Jobs) dispatchEnvelope(ctx context.Context, jobType string, env envelope) error {
+	env.Context = contextpropagation.Capture(ctx, r.contextPropagator)
 	payload, err := json.Marshal(env)
 	if err != nil {
 		return err
@@ -164,6 +169,7 @@ func (r *Jobs) dispatchDirectEnvelope(ctx context.Context, env envelope) error {
 		return r.dispatchEnvelope(ctx, internalJob, env)
 	}
 	return direct.BusDispatchDirect(ctx, env.Job.Type, env.Job.Payload, busruntime.DeliveryMetadata{
+		Context:       string(contextpropagation.Capture(ctx, r.contextPropagator)),
 		SchemaVersion: busruntime.DeliveryMetadataVersion,
 		DispatchID:    env.DispatchID,
 		JobID:         env.JobID,
@@ -359,6 +365,7 @@ func (r *Jobs) invokeHandler(ctx context.Context, message Context, handler Handl
 
 // ExecuteDirect shares missing-handler execution and facts with driver-owned generic activity wrappers.
 func (r *Jobs) ExecuteDirect(ctx context.Context, job StoredJob, metadata busruntime.DeliveryMetadata, attempt busruntime.DeliveryAttempt) error {
+	ctx = contextpropagation.Restore(ctx, r.contextPropagator, json.RawMessage(metadata.Context))
 	ctx = busruntime.WithDeliveryMetadata(ctx, metadata)
 	ctx = busruntime.WithDeliveryAttempt(ctx, attempt)
 	return r.executeStoredJob(ctx, envelope{SchemaVersion: schemaVersion, DispatchID: metadata.DispatchID, JobID: metadata.JobID, ChainID: metadata.ChainID, BatchID: metadata.BatchID, Attempt: attempt.Number, Kind: "job", Job: job})

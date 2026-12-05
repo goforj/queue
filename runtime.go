@@ -31,6 +31,7 @@ type Option func(*runtimeOptions)
 // runtimeOptions retains explicit supply separately from effective values so
 // driver capability checks need not interpret opaque option functions.
 type runtimeOptions struct {
+	contextPropagator       ContextPropagator
 	resourceIDSupplied      bool
 	resourceID              string
 	store                   WorkflowStore
@@ -237,6 +238,12 @@ func newQueueFromRuntime(q queueRuntime, opts ...Option) (*Queue, error) {
 
 // newQueueWithDescriptor selects one coordinator after shared execution is configured.
 func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtimehook.Descriptor) (*Queue, error) {
+	switch runtime := q.(type) {
+	case *nativeQueueRuntime:
+		runtime.common.contextPropagator = ro.contextPropagator
+	case *externalQueueRuntime:
+		runtime.common.contextPropagator = ro.contextPropagator
+	}
 	observer := attachRuntimeObserver(q, ro.observer)
 	if ro.workers > 0 && q != nil {
 		q = q.Workers(ro.workers)
@@ -266,7 +273,8 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 		}
 	}
 	jobs, err := workflow.NewJobs(q, workflow.JobConfig{
-		TranslateError: descriptor.TranslateJobError, PanicError: descriptor.PanicJobError,
+		ContextPropagator: ro.contextPropagator,
+		TranslateError:    descriptor.TranslateJobError, PanicError: descriptor.PanicJobError,
 		Clock:       ro.clock,
 		Observer:    jobObserver,
 		Middlewares: middlewaresToWorkflow(ro.middlewares),

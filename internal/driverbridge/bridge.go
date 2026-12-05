@@ -262,6 +262,17 @@ func adaptQueueBackend(v any) (any, error) {
 	return nil, fmt.Errorf("unsupported driver backend type %T", v)
 }
 
+// SetHandlerContextPreparer forwards optional delivery preparation to the physical worker.
+func (a workerBackendAdapter) SetHandlerContextPreparer(fn func(context.Context, queue.Job) context.Context) bool {
+	worker, ok := a.inner.(interface {
+		SetHandlerContextPreparer(func(context.Context, queue.Job) context.Context)
+	})
+	if ok {
+		worker.SetHandlerContextPreparer(fn)
+	}
+	return ok
+}
+
 func adaptWorkerFactory(fn func(int) (any, error)) runtimehook.WorkerFactory {
 	if fn == nil {
 		return nil

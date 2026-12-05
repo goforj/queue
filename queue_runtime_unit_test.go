@@ -1919,3 +1919,33 @@ func TestExternalQueueRuntimeStartWorkersErrorBranches(t *testing.T) {
 		}
 	})
 }
+
+// unusedContextPropagator marks an opt-in that a legacy worker cannot apply.
+type unusedContextPropagator struct{ ContextPropagator }
+
+// TestRedisWorkerRejectsUnsupportedContextPropagation covers separately versioned Redis workers.
+func TestRedisWorkerRejectsUnsupportedContextPropagation(t *testing.T) {
+	backend := &driverQueueBackendStub{driver: DriverRedis}
+	worker := &driverRuntimeBackendStub{driverQueueBackendStub: backend}
+	q := &externalQueueRuntime{
+		common: &queueCommon{
+			inner:             &queueBackendRecorder{},
+			cfg:               Config{Driver: DriverRedis},
+			driver:            DriverRedis,
+			contextPropagator: unusedContextPropagator{},
+		},
+		newWorker: func(int) (driverWorkerBackend, error) { return worker, nil },
+		externalQueueRuntimeState: &externalQueueRuntimeState{
+			registered: map[string]Handler{},
+		},
+	}
+	if err := q.StartWorkers(t.Context()); err == nil || err.Error() != "queue: Redis worker does not support context propagation" {
+		t.Fatalf("start error = %v", err)
+	}
+	if q.started || worker.startCalls != 0 {
+		t.Fatal("unsupported worker started")
+	}
+	if err := q.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}

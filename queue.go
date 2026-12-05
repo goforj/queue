@@ -194,6 +194,7 @@ func (cfg Config) normalize() Config {
 }
 
 type queueCommon struct {
+	contextPropagator       ContextPropagator
 	inner                   queueBackend
 	cfg                     Config
 	driver                  Driver
@@ -793,6 +794,12 @@ func (q *externalQueueRuntime) StartWorkers(ctx context.Context) error {
 	if err == nil {
 		q.mu.Lock()
 		q.worker = w
+		if q.common.driver == DriverRedis && q.common.contextPropagator != nil {
+			adapter, ok := w.(driverWorkerBackendAdapter)
+			if !ok || !adapter.setHandlerContextPreparer(q.common.prepareDeliveryContext) {
+				err = fmt.Errorf("queue: Redis worker does not support context propagation")
+			}
+		}
 		if setter, ok := w.(runtimeWorkerContextDecoratorSetter); ok {
 			setter.SetHandlerContextDecorator(q.common.handlerContextDecorator)
 		}
@@ -802,7 +809,9 @@ func (q *externalQueueRuntime) StartWorkers(ctx context.Context) error {
 			q.workerRegistrations = installRuntimeHandler(w, q.common, q.workerRegistrationsLocked(), jobType, handler, slot)
 		}
 		q.mu.Unlock()
-		err = w.StartWorkers(ctx)
+		if err == nil {
+			err = w.StartWorkers(ctx)
+		}
 	}
 	q.mu.Lock()
 	if w != nil {
@@ -1167,10 +1176,16 @@ func (q *queueCommon) wrapRegisteredHandler(jobType string, handler Handler) Han
 	if q.cfg.Driver == DriverRedis {
 		return handler
 	}
-	if !observerHasRecipients(q.observerSink) {
-		return wrapHandlerContext(q.handlerContextDecorator, handler)
+	wrapped := wrapHandlerContext(q.handlerContextDecorator, handler)
+	if observerHasRecipients(q.observerSink) {
+		wrapped = wrapObservedHandler(q.observerSink, q.cfg.Driver, "", jobType, q.handlerContextDecorator, handler)
 	}
-	return wrapObservedHandler(q.observerSink, q.cfg.Driver, "", jobType, q.handlerContextDecorator, handler)
+	if q.contextPropagator == nil {
+		return wrapped
+	}
+	return func(ctx context.Context, job Job) error {
+		return wrapped(q.prepareDeliveryContext(ctx, job), job)
+	}
 }
 
 // wrapHandlerContext applies optional execution context decoration while
@@ -1282,6 +1297,14 @@ func (a driverWorkerBackendAdapter) SetHandlerContextDecorator(fn func(context.C
 	if setter, ok := a.driverWorkerBackend.(runtimeWorkerContextDecoratorSetter); ok {
 		setter.SetHandlerContextDecorator(fn)
 	}
+}
+
+// setHandlerContextPreparer installs preparation at the driver's native observation boundary.
+func (a driverWorkerBackendAdapter) setHandlerContextPreparer(fn func(context.Context, Job) context.Context) bool {
+	worker, ok := a.driverWorkerBackend.(interface {
+		SetHandlerContextPreparer(func(context.Context, Job) context.Context) bool
+	})
+	return ok && worker.SetHandlerContextPreparer(fn)
 }
 
 func (a driverQueueBackendAdapter) Pause(ctx context.Context, queueName string) error {
