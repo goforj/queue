@@ -1,10 +1,11 @@
-package workflow
+package job
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/goforj/queue/busruntime"
 	"time"
+
+	"github.com/goforj/queue/busruntime"
 )
 
 // Handler processes one logical workflow delivery.

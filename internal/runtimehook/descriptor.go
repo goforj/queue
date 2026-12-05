@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/goforj/queue/internal/job"
 	"github.com/goforj/queue/internal/workflow"
 )
 
@@ -43,12 +44,12 @@ type Settings struct {
 // selected by the root constructor. Its fields cannot be replaced by a driver.
 type WorkflowBinding struct {
 	runtime any
-	jobs    *workflow.Jobs
+	jobs    *job.Jobs
 	driver  string
 }
 
 // NewWorkflowBinding creates the identity token validated by root construction.
-func NewWorkflowBinding(runtime any, jobs *workflow.Jobs, driver string) *WorkflowBinding {
+func NewWorkflowBinding(runtime any, jobs *job.Jobs, driver string) *WorkflowBinding {
 	return &WorkflowBinding{runtime: runtime, jobs: jobs, driver: driver}
 }
 
@@ -56,7 +57,7 @@ func NewWorkflowBinding(runtime any, jobs *workflow.Jobs, driver string) *Workfl
 func (b *WorkflowBinding) Runtime() any { return b.runtime }
 
 // Jobs returns the executor shared with ordinary application deliveries.
-func (b *WorkflowBinding) Jobs() *workflow.Jobs { return b.jobs }
+func (b *WorkflowBinding) Jobs() *job.Jobs { return b.jobs }
 
 // Driver returns the driver identity established by root construction.
 func (b *WorkflowBinding) Driver() string { return b.driver }

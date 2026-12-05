@@ -23,7 +23,7 @@ func TestInternalWorkflowKindsMapToPublicCatalog(t *testing.T) {
 		publicByKind[definition.kind] = definition.name
 	}
 
-	workflowDefinitions := parsePackageEventKindDefinitions(t, filepath.Join(root, "internal", "workflow"))
+	workflowDefinitions := parsePackageEventKindDefinitions(t, filepath.Join(root, "internal", "job"))
 	for _, definition := range workflowDefinitions {
 		publicName, ok := publicByKind[definition.kind]
 		if !ok {

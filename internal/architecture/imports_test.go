@@ -20,6 +20,17 @@ func TestWorkflowDependencyDirection(t *testing.T) {
 	})
 }
 
+// TestJobDependencyDirection keeps ordinary execution independent of orchestration and root adapters.
+func TestJobDependencyDirection(t *testing.T) {
+	repository := repositoryRoot(t)
+	assertProductionImportsExclude(t, filepath.Join(repository, "internal", "job"), map[string]struct{}{
+		"github.com/goforj/queue":                      {},
+		"github.com/goforj/queue/queuecore":            {},
+		"github.com/goforj/queue/internal/workflow":    {},
+		"github.com/goforj/queue/internal/runtimehook": {},
+	})
+}
+
 // repositoryRoot resolves the module root from this test file instead of relying on the caller's working directory.
 func repositoryRoot(t *testing.T) string {
 	t.Helper()
