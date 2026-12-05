@@ -102,7 +102,7 @@ func TestRabbitMQIntegration_BindPayloadThroughWorker(t *testing.T) {
 	defer q.Shutdown(context.Background())
 
 	want := payload{ID: 42}
-	if err := q.Dispatch(queue.NewJob("job:rabbitmq:bind").Payload(want).OnQueue("default")); err != nil {
+	if err := q.Dispatch(context.Background(), queue.NewJob("job:rabbitmq:bind").Payload(want).OnQueue("default")); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -155,7 +155,7 @@ func TestRabbitMQIntegration_OptionBehavior(t *testing.T) {
 		Timeout(timeout).
 		Retry(2).
 		Backoff(backoff)
-	if err := q.Dispatch(job); err != nil {
+	if err := q.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -231,7 +231,7 @@ func TestRabbitMQIntegration_ImmediateRetry(t *testing.T) {
 	defer q.Shutdown(context.Background())
 
 	job := queue.NewJob("job:rabbitmq:immediate-retry").OnQueue(queueName).Retry(1)
-	if err := q.Dispatch(job); err != nil {
+	if err := q.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -302,16 +302,16 @@ func TestRabbitMQIntegration_UniqueDuplicate(t *testing.T) {
 	jobType := "job:rabbitmq:unique"
 	payload := []byte("same")
 	first := queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond)
-	if err := q.Dispatch(first); err != nil {
+	if err := q.Dispatch(context.Background(), first); err != nil {
 		t.Fatalf("first dispatch failed: %v", err)
 	}
 	second := queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond)
-	err = q.Dispatch(second)
+	err = q.Dispatch(context.Background(), second)
 	if !errors.Is(err, queue.ErrDuplicate) {
 		t.Fatalf("expected ErrDuplicate, got %v", err)
 	}
 	time.Sleep(600 * time.Millisecond)
-	if err := q.Dispatch(second); err != nil {
+	if err := q.Dispatch(context.Background(), second); err != nil {
 		t.Fatalf("dispatch after ttl failed: %v", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestRabbitMQIntegration_RoutesToJobQueue(t *testing.T) {
 	}
 	defer producer.Shutdown(context.Background())
 
-	if err := producer.Dispatch(queue.NewJob(jobType).OnQueue(queueName)); err != nil {
+	if err := producer.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue(queueName)); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -392,7 +392,7 @@ func TestRabbitMQIntegration_DelaySurvivesWorkerRestart(t *testing.T) {
 		Payload(scenarioPayload{ID: 1, Name: "delay-restart"}).
 		OnQueue(queueName).
 		Delay(delay)
-	if err := producer.Dispatch(job); err != nil {
+	if err := producer.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -470,7 +470,7 @@ func TestRabbitMQIntegration_RetryBackoffSurvivesWorkerRestart(t *testing.T) {
 		OnQueue(queueName).
 		Retry(1).
 		Backoff(backoff)
-	if err := producer.Dispatch(job); err != nil {
+	if err := producer.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -548,7 +548,7 @@ func TestRabbitMQIntegration_DelayQueueBehavior(t *testing.T) {
 		Payload(scenarioPayload{ID: 3, Name: "delay-queue"}).
 		OnQueue(queueName).
 		Delay(delay)
-	if err := q.Dispatch(job); err != nil {
+	if err := q.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 

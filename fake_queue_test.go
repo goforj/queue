@@ -18,9 +18,9 @@ func TestFakeQueue_Assertions(t *testing.T) {
 	fake := NewFake()
 	fake.AssertNothingDispatched(t)
 
-	_ = fake.Dispatch(NewJob("emails:send").Payload(map[string]int{"id": 1}).OnQueue("critical"))
-	_ = fake.Dispatch(NewJob("emails:send").Payload(map[string]int{"id": 2}).OnQueue("critical"))
-	_ = fake.Dispatch(NewJob("emails:cleanup").Payload(map[string]int{"id": 3}).OnQueue("default"))
+	_ = fake.Dispatch(context.Background(), NewJob("emails:send").Payload(map[string]int{"id": 1}).OnQueue("critical"))
+	_ = fake.Dispatch(context.Background(), NewJob("emails:send").Payload(map[string]int{"id": 2}).OnQueue("critical"))
+	_ = fake.Dispatch(context.Background(), NewJob("emails:cleanup").Payload(map[string]int{"id": 3}).OnQueue("default"))
 
 	fake.AssertCount(t, 3)
 	fake.AssertDispatched(t, "emails:send")
@@ -35,7 +35,7 @@ func TestFakeQueue_DispatchStructInfersJobType(t *testing.T) {
 	}
 
 	fake := NewFake()
-	if err := fake.Dispatch(EmailPayload{ID: 7}); err != nil {
+	if err := fake.Dispatch(context.Background(), EmailPayload{ID: 7}); err != nil {
 		t.Fatalf("dispatch struct failed: %v", err)
 	}
 
@@ -56,7 +56,7 @@ func TestFakeQueue_ContextCanceled(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := fake.WithContext(ctx).Dispatch(NewJob("emails:send").Payload([]byte("{}")).OnQueue("default")); err == nil {
+	if err := fake.Dispatch(ctx, NewJob("emails:send").Payload([]byte("{}")).OnQueue("default")); err == nil {
 		t.Fatal("expected canceled context error")
 	}
 	fake.AssertNothingDispatched(t)
@@ -78,7 +78,7 @@ func TestFakeQueue_NoopRuntimeMethodsAndReset(t *testing.T) {
 		t.Fatalf("shutdown noop failed: %v", err)
 	}
 
-	_ = fake.Dispatch(NewJob("job:one").OnQueue("default"))
+	_ = fake.Dispatch(context.Background(), NewJob("job:one").OnQueue("default"))
 	if len(fake.Records()) != 1 {
 		t.Fatalf("expected one record before reset, got %d", len(fake.Records()))
 	}
@@ -141,29 +141,29 @@ func TestFakeQueue_DispatchTypeInferenceEdges(t *testing.T) {
 	}
 
 	fake := NewFake()
-	if err := fake.Dispatch(fakePayloadWithJobType{Value: "x"}); err != nil {
+	if err := fake.Dispatch(context.Background(), fakePayloadWithJobType{Value: "x"}); err != nil {
 		t.Fatalf("dispatch fakePayloadWithJobType failed: %v", err)
 	}
 	if got := fake.Records()[0].Job.Type; got != "custom:type" {
 		t.Fatalf("expected custom JobType override, got %q", got)
 	}
 
-	if err := fake.Dispatch(&namedPtr{Name: "ptr"}); err != nil {
+	if err := fake.Dispatch(context.Background(), &namedPtr{Name: "ptr"}); err != nil {
 		t.Fatalf("dispatch pointer struct failed: %v", err)
 	}
 	if got := fake.Records()[1].Job.Type; got != "namedPtr" {
 		t.Fatalf("expected inferred pointer element type namedPtr, got %q", got)
 	}
 
-	if err := fake.Dispatch([]string{"x"}); err == nil {
+	if err := fake.Dispatch(context.Background(), []string{"x"}); err == nil {
 		t.Fatal("expected anonymous/slice payload inference error")
 	}
-	if err := fake.Dispatch(func() {}); err == nil {
+	if err := fake.Dispatch(context.Background(), func() {}); err == nil {
 		t.Fatal("expected function payload inference or marshal error")
 	}
 
 	// Ensure named non-Job struct still infers type and records.
-	if err := fake.Dispatch(namedAlias{ID: 3}); err != nil {
+	if err := fake.Dispatch(context.Background(), namedAlias{ID: 3}); err != nil {
 		t.Fatalf("dispatch namedAlias failed: %v", err)
 	}
 	if got := fake.Records()[2].Job.Type; got != "namedAlias" {

@@ -17,13 +17,9 @@ type queueRuntime interface {
 	// @group Driver Integration
 	Driver() Driver
 
-	// WithContext returns a derived queue runtime handle bound to ctx.
-	// @group Driver Integration
-	WithContext(ctx context.Context) queueRuntime
-
 	// Dispatch submits a typed job payload using the default queue.
 	// @group Driver Integration
-	Dispatch(job any) error
+	Dispatch(ctx context.Context, job any) error
 
 	// Register associates a handler with a job type.
 	// @group Driver Integration
@@ -116,7 +112,7 @@ func newSyncQueue() queueBackend {
 //	})
 //	_ = q.WithWorkers(1).StartWorkers(context.Background()) // optional; default: runtime.NumCPU() (min 1)
 //	defer q.Shutdown(context.Background())
-//	_, _ = q.Dispatch(
+//	_, _ = q.Dispatch(context.Background(),
 //		queue.NewJob("emails:send").
 //			Payload(EmailPayload{ID: 1}).
 //			OnQueue("default"),
@@ -202,7 +198,6 @@ type queueCommon struct {
 	cfg                     Config
 	driver                  Driver
 	observerSink            Observer
-	ctx                     context.Context
 	handlerContextDecorator func(context.Context) context.Context
 }
 
@@ -212,7 +207,7 @@ type nativeQueueRuntime struct {
 	*nativeQueueRuntimeState
 }
 
-// nativeQueueRuntimeState stays shared by context-bound handles because worker registration and lifecycle belong to the runtime, not an individual dispatch context.
+// nativeQueueRuntimeState coordinates native worker registration and lifecycle.
 type nativeQueueRuntimeState struct {
 	mu                   sync.Mutex
 	registered           map[string]Handler
@@ -234,7 +229,7 @@ type externalQueueRuntime struct {
 	*externalQueueRuntimeState
 }
 
-// externalQueueRuntimeState keeps the constructed worker and lifecycle state synchronized across derived queue handles.
+// externalQueueRuntimeState coordinates external worker registration and lifecycle.
 type externalQueueRuntimeState struct {
 	mu                  sync.Mutex
 	registered          map[string]Handler
@@ -354,13 +349,6 @@ func (q *queueCommon) Driver() Driver {
 	return q.driver
 }
 
-func (q *queueCommon) context() context.Context {
-	if q == nil || q.ctx == nil {
-		return context.Background()
-	}
-	return q.ctx
-}
-
 // addObserver composes observers at construction time so queue and workflow layers publish to the same application sink.
 func (q *queueCommon) addObserver(observer Observer) {
 	if q == nil || observer == nil {
@@ -382,15 +370,6 @@ func (q *queueCommon) observer() Observer {
 	return q.observerSink
 }
 
-func (q *queueCommon) WithContext(ctx context.Context) *queueCommon {
-	if q == nil {
-		return nil
-	}
-	clone := *q
-	clone.ctx = ctx
-	return &clone
-}
-
 func (q *queueCommon) setHandlerContextDecorator(fn func(context.Context) context.Context) {
 	if q == nil {
 		return
@@ -398,13 +377,14 @@ func (q *queueCommon) setHandlerContextDecorator(fn func(context.Context) contex
 	q.handlerContextDecorator = fn
 }
 
-func (q *queueCommon) Dispatch(job any) error {
+// Dispatch routes a job to the backend under a new acceptance boundary.
+func (q *queueCommon) Dispatch(ctx context.Context, job any) error {
 	dispatchJob, err := q.jobFromAny(job)
 	if err != nil {
 		return err
 	}
 	dispatchJob = q.physicalJob(dispatchJob)
-	ctx, _ := newDispatchAcceptance(q.context())
+	ctx, _ = newDispatchAcceptance(ctx)
 	return q.inner.Dispatch(ctx, dispatchJob)
 }
 
@@ -488,21 +468,13 @@ func (q *nativeQueueRuntime) physicalQueueNameOrDefault(queueName string) string
 }
 
 // Dispatch rejects new application work once native runtime draining begins.
-func (q *nativeQueueRuntime) Dispatch(job any) error {
-	release, err := q.acquireOperation(q.common.context(), true)
+func (q *nativeQueueRuntime) Dispatch(ctx context.Context, job any) error {
+	release, err := q.acquireOperation(ctx, true)
 	if err != nil {
 		return err
 	}
 	defer release()
-	return q.common.Dispatch(job)
-}
-func (q *nativeQueueRuntime) WithContext(ctx context.Context) queueRuntime {
-	if q == nil {
-		return nil
-	}
-	clone := *q
-	clone.common = q.common.WithContext(ctx)
-	return &clone
+	return q.common.Dispatch(ctx, job)
 }
 
 // Driver returns the external runtime's configured backend identifier.
@@ -517,21 +489,13 @@ func (q *externalQueueRuntime) physicalQueueNameOrDefault(queueName string) stri
 }
 
 // Dispatch rejects new application work once external runtime draining begins.
-func (q *externalQueueRuntime) Dispatch(job any) error {
-	release, err := q.acquireOperation(q.common.context(), true)
+func (q *externalQueueRuntime) Dispatch(ctx context.Context, job any) error {
+	release, err := q.acquireOperation(ctx, true)
 	if err != nil {
 		return err
 	}
 	defer release()
-	return q.common.Dispatch(job)
-}
-func (q *externalQueueRuntime) WithContext(ctx context.Context) queueRuntime {
-	if q == nil {
-		return nil
-	}
-	clone := *q
-	clone.common = q.common.WithContext(ctx)
-	return &clone
+	return q.common.Dispatch(ctx, job)
 }
 
 func (q *nativeQueueRuntime) setHandlerContextDecorator(fn func(context.Context) context.Context) {

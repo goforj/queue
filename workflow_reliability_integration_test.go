@@ -55,13 +55,8 @@ func (r *reliabilityRuntime) Driver() Driver {
 	return DriverSync
 }
 
-// WithContext returns the same synchronous runtime because deliveries receive their context directly.
-func (r *reliabilityRuntime) WithContext(context.Context) queueRuntime {
-	return r
-}
-
 // Dispatch rejects the legacy typed path because reliability contracts use workflow deliveries.
-func (r *reliabilityRuntime) Dispatch(any) error {
+func (r *reliabilityRuntime) Dispatch(context.Context, any) error {
 	return errors.New("typed dispatch is not supported by the reliability runtime")
 }
 

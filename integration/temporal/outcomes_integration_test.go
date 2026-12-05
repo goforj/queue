@@ -61,7 +61,7 @@ func TestTemporalDriverTranslatesOutcomesBeforeObservers(t *testing.T) {
 			if err := q.StartWorkers(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			result, err := q.WithContext(t.Context()).Dispatch(queue.NewJob("business").Retry(4))
+			result, err := q.Dispatch(t.Context(), queue.NewJob("business").Retry(4))
 			if err != nil {
 				t.Fatal(err)
 			}

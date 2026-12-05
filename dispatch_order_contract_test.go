@@ -21,7 +21,7 @@ func TestSyncDispatchObservationOrder(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = q.Shutdown(context.Background()) })
 
-	if _, err := q.Dispatch(queue.NewJob("contract:order:success")); err != nil {
+	if _, err := q.Dispatch(context.Background(), queue.NewJob("contract:order:success")); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 	assertEventKinds(t, recorder.snapshot(), []queue.EventKind{
@@ -49,7 +49,7 @@ func TestSyncExecutionFailureRemainsAccepted(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = q.Shutdown(context.Background()) })
 
-	if _, err := q.Dispatch(queue.NewJob("contract:order:failure")); !errors.Is(err, wantErr) {
+	if _, err := q.Dispatch(context.Background(), queue.NewJob("contract:order:failure")); !errors.Is(err, wantErr) {
 		t.Fatalf("dispatch error = %v, want business failure", err)
 	}
 	assertEventKinds(t, recorder.snapshot(), []queue.EventKind{

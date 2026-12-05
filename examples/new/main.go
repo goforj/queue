@@ -31,7 +31,7 @@ func main() {
 	})
 	_ = q.WithWorkers(1).StartWorkers(context.Background()) // optional; default: runtime.NumCPU() (min 1)
 	defer q.Shutdown(context.Background())
-	_, _ = q.Dispatch(
+	_, _ = q.Dispatch(context.Background(),
 		queue.NewJob("emails:send").
 			Payload(EmailPayload{ID: 1}).
 			OnQueue("default"),

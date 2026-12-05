@@ -51,7 +51,7 @@ func TestRedisIntegration_FinalUncommittedRedeliversSameAttempt(t *testing.T) {
 	if err := runtime.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start redis workers: %v", err)
 	}
-	if err := runtime.Dispatch(queue.NewJob(jobType).OnQueue(queueName).Retry(0)); err != nil {
+	if err := runtime.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue(queueName).Retry(0)); err != nil {
 		t.Fatalf("dispatch zero-retry job: %v", err)
 	}
 

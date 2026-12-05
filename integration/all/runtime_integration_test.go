@@ -190,10 +190,10 @@ func testQueueWorkflowUniqueScenario(t *testing.T, q *Queue, queueName string) {
 			UniqueFor(time.Minute)
 	}
 
-	if _, err := q.Dispatch(newUniqueJob()); err != nil {
+	if _, err := q.Dispatch(context.Background(), newUniqueJob()); err != nil {
 		t.Fatalf("unique scenario: initial dispatch failed: %v", err)
 	}
-	if _, err := q.Dispatch(newUniqueJob()); !errors.Is(err, ErrDuplicate) {
+	if _, err := q.Dispatch(context.Background(), newUniqueJob()); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("unique scenario: duplicate dispatch error = %v, want %v", err, ErrDuplicate)
 	}
 }
@@ -201,7 +201,7 @@ func testQueueWorkflowUniqueScenario(t *testing.T, q *Queue, queueName string) {
 func testQueueWorkflowNullScenario(t *testing.T, q *Queue, queueName string) {
 	t.Helper()
 
-	if _, err := q.Dispatch(NewJob("queue:null:dispatch").OnQueue(queueName)); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("queue:null:dispatch").OnQueue(queueName)); err != nil {
 		t.Fatalf("null scenario: dispatch failed: %v", err)
 	}
 
@@ -257,7 +257,7 @@ func testQueueWorkflowDispatchScenario(t *testing.T, q *Queue, queueName string)
 		return nil
 	})
 
-	result, err := q.Dispatch(NewJob(jobType).Payload(payload{
+	result, err := q.Dispatch(context.Background(), NewJob(jobType).Payload(payload{
 		URL: "https://goforj.dev/health",
 	}).OnQueue(queueName))
 	if err != nil {

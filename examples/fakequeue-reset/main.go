@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/queue"
 )
@@ -15,7 +16,7 @@ func main() {
 
 	// Example: reset records
 	fake := queue.NewFake()
-	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
+	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send").OnQueue("default"))
 	fmt.Println(len(fake.Records()))
 	fake.Reset()
 	fmt.Println(len(fake.Records()))

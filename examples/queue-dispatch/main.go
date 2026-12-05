@@ -12,7 +12,7 @@ import (
 
 func main() {
 	// Dispatch enqueues a high-level job using its application type and exact
-	// payload bytes together with the queue's bound context.
+	// payload bytes with the supplied context.
 
 	// Example: dispatch
 	q, err := queue.NewSync()
@@ -25,5 +25,5 @@ func main() {
 	}
 	defer q.Shutdown(context.Background())
 	job := queue.NewJob("emails:send").Payload(map[string]any{"id": 1}).OnQueue("default")
-	_, _ = q.Dispatch(job)
+	_, _ = q.Dispatch(context.Background(), job)
 }

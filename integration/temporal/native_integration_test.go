@@ -224,7 +224,7 @@ func TestTemporalDriverSplitRoles(t *testing.T) {
 	if err := q.StartWorkers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.WithContext(t.Context()).Dispatch(queue.NewJob("business")); err != nil {
+	if _, err := q.Dispatch(t.Context(), queue.NewJob("business")); err != nil {
 		t.Fatal(err)
 	}
 	id, err := queue.Continue(q.Chain(queue.NewJob("business"))).OnCompletion(queue.NewJob("business")).Dispatch(t.Context())

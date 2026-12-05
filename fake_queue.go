@@ -19,11 +19,9 @@ type DispatchRecord struct {
 // @group Testing
 type FakeQueue struct {
 	state *fakeQueueState
-	ctx   context.Context
 }
 
-// fakeQueueState owns every mutable projection shared by context-bound and
-// compatibility fake handles.
+// fakeQueueState owns every mutable projection shared by fake views and compatibility handles.
 type fakeQueueState struct {
 	defaultQueue string
 	// workflowOps prevents Reset or Prune from splitting one engine dispatch
@@ -40,7 +38,7 @@ type fakeQueueState struct {
 // Example: fake queue assertions
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(
+//	_ = fake.Dispatch(context.Background(),
 //		queue.NewJob("emails:send").
 //			Payload(map[string]any{"id": 1}).
 //			OnQueue("critical"),
@@ -78,17 +76,6 @@ func (f *FakeQueue) physicalQueueNameOrDefault(queueName string) string {
 	return PhysicalQueueName(defaultQueue, queueName)
 }
 
-// WithContext returns a derived fake queue handle bound to ctx.
-// @group Testing
-func (f *FakeQueue) WithContext(ctx context.Context) queueRuntime {
-	if f == nil {
-		return nil
-	}
-	clone := *f
-	clone.ctx = ctx
-	return &clone
-}
-
 // setHandlerContextDecorator remains inert because the fake records intent and
 // never invokes registered handlers.
 func (f *FakeQueue) setHandlerContextDecorator(func(context.Context) context.Context) {}
@@ -99,19 +86,9 @@ func (f *FakeQueue) setHandlerContextDecorator(func(context.Context) context.Con
 // Example: dispatch to fake queue
 //
 //	fake := queue.NewFake()
-//	err := fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
+//	err := fake.Dispatch(context.Background(), queue.NewJob("emails:send").OnQueue("default"))
 //	_ = err
-func (f *FakeQueue) Dispatch(job any) error {
-	ctx := context.Background()
-	if f != nil && f.ctx != nil {
-		ctx = f.ctx
-	}
-	return f.dispatch(ctx, job)
-}
-
-// dispatch validates and freezes one accepted job before publishing it to all
-// fake views that share this state.
-func (f *FakeQueue) dispatch(ctx context.Context, job any) error {
+func (f *FakeQueue) Dispatch(ctx context.Context, job any) error {
 	dispatchJob, err := normalizeDispatchJob(job, f.state.defaultQueue)
 	if err != nil {
 		return err
@@ -207,7 +184,7 @@ func (f *FakeQueue) BusDispatch(ctx context.Context, jobType string, payload []b
 		}
 		return job.validate()
 	}
-	return f.dispatch(ctx, job)
+	return f.Dispatch(ctx, job)
 }
 
 // BusDispatchDirect records the application job and its correlation metadata
@@ -215,7 +192,7 @@ func (f *FakeQueue) BusDispatch(ctx context.Context, jobType string, payload []b
 // @group Testing
 func (f *FakeQueue) BusDispatchDirect(ctx context.Context, jobType string, payload []byte, metadata busruntime.DeliveryMetadata, opts busruntime.JobOptions) error {
 	job := DriverWithMetadata(fakeBusJob(jobType, payload, opts, false), metadata)
-	return f.dispatch(ctx, job)
+	return f.Dispatch(ctx, job)
 }
 
 // fakeBusJob mirrors the production runtime adapter so explicit retry zero and
@@ -251,7 +228,7 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 // Example: reset records
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send").OnQueue("default"))
 //	fmt.Println(len(fake.Records()))
 //	fake.Reset()
 //	fmt.Println(len(fake.Records()))
@@ -273,7 +250,7 @@ func (f *FakeQueue) Reset() {
 // Example: read records
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send").OnQueue("default"))
 //	records := fake.Records()
 //	fmt.Println(len(records), records[0].Job.Type)
 //	// 1 emails:send
@@ -310,7 +287,7 @@ func (f *FakeQueue) AssertNothingDispatched(t testing.TB) {
 // Example: assert dispatch count
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send"))
 //	fake.AssertCount(t, 1)
 func (f *FakeQueue) AssertCount(t testing.TB, expected int) {
 	t.Helper()
@@ -325,7 +302,7 @@ func (f *FakeQueue) AssertCount(t testing.TB, expected int) {
 // Example: assert job type dispatched
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send"))
 //	fake.AssertDispatched(t, "emails:send")
 func (f *FakeQueue) AssertDispatched(t testing.TB, jobType string) {
 	t.Helper()
@@ -343,7 +320,7 @@ func (f *FakeQueue) AssertDispatched(t testing.TB, jobType string) {
 // Example: assert job type dispatched on queue
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(
+//	_ = fake.Dispatch(context.Background(),
 //		queue.NewJob("emails:send").
 //			OnQueue("critical"),
 //	)
@@ -364,8 +341,8 @@ func (f *FakeQueue) AssertDispatchedOn(t testing.TB, queueName, jobType string) 
 // Example: assert job type dispatched times
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send"))
-//	_ = fake.Dispatch(queue.NewJob("emails:send"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send"))
 //	fake.AssertDispatchedTimes(t, "emails:send", 2)
 func (f *FakeQueue) AssertDispatchedTimes(t testing.TB, jobType string, expected int) {
 	t.Helper()
@@ -386,7 +363,7 @@ func (f *FakeQueue) AssertDispatchedTimes(t testing.TB, jobType string, expected
 // Example: assert job type not dispatched
 //
 //	fake := queue.NewFake()
-//	_ = fake.Dispatch(queue.NewJob("emails:send"))
+//	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send"))
 //	fake.AssertNotDispatched(t, "emails:cancel")
 func (f *FakeQueue) AssertNotDispatched(t testing.TB, jobType string) {
 	t.Helper()

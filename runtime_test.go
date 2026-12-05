@@ -57,7 +57,7 @@ func TestRuntime_DispatchChainBatch_Sync(t *testing.T) {
 		t.Fatalf("start workers: %v", err)
 	}
 
-	res, err := rt.Dispatch(NewJob("emails:send").Payload(struct {
+	res, err := rt.Dispatch(context.Background(), NewJob("emails:send").Payload(struct {
 		ID int `json:"id"`
 	}{ID: 1}))
 	if err != nil {
@@ -119,7 +119,7 @@ func TestRuntime_JobValidationErrorPropagates(t *testing.T) {
 		t.Fatalf("new runtime: %v", err)
 	}
 
-	_, err = rt.Dispatch(NewJob("bad").Timeout(-1))
+	_, err = rt.Dispatch(context.Background(), NewJob("bad").Timeout(-1))
 	if err == nil {
 		t.Fatal("expected validation error from dispatch")
 	}
@@ -158,7 +158,7 @@ func TestNew_WithObserver(t *testing.T) {
 	if err := rt.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start workers: %v", err)
 	}
-	if _, err := rt.Dispatch(NewJob("obs:test")); err != nil {
+	if _, err := rt.Dispatch(context.Background(), NewJob("obs:test")); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 	if observed.Load() == 0 {
@@ -217,7 +217,7 @@ func TestQueueHandlerContextDecoratorWithAndWithoutObserver(t *testing.T) {
 			if err := q.StartWorkers(context.Background()); err != nil {
 				t.Fatalf("start workers: %v", err)
 			}
-			if _, err := q.Dispatch(NewJob("job:decorated")); err != nil {
+			if _, err := q.Dispatch(context.Background(), NewJob("job:decorated")); err != nil {
 				t.Fatalf("dispatch decorated job: %v", err)
 			}
 
@@ -269,7 +269,7 @@ func TestQueueSyncShutdownRetriesReuseWorkDrainGeneration(t *testing.T) {
 	if err := q.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start workers: %v", err)
 	}
-	if _, err := q.Dispatch(NewJob("job:delayed-shutdown").Delay(time.Nanosecond)); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("job:delayed-shutdown").Delay(time.Nanosecond)); err != nil {
 		t.Fatalf("dispatch delayed job: %v", err)
 	}
 	select {
@@ -352,7 +352,7 @@ func TestQueue_Run_WorkerpoolStartsAndShutsDownOnCancel(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	var dispatchErr error
 	for time.Now().Before(deadline) {
-		_, dispatchErr = q.Dispatch(NewJob("job:run:test").OnQueue("default"))
+		_, dispatchErr = q.Dispatch(context.Background(), NewJob("job:run:test").OnQueue("default"))
 		if dispatchErr == nil {
 			break
 		}
@@ -407,7 +407,7 @@ func TestNew_WithStoreClockMiddlewareAndPrune(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = q.Shutdown(context.Background()) })
 
-	if _, err := q.Dispatch(NewJob("mw:test").OnQueue("default")); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("mw:test").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 	if mwCalls.Load() == 0 {

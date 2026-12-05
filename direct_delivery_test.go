@@ -30,7 +30,7 @@ func TestQueueDirectDeliveryUsesApplicationTypeAndPayload(t *testing.T) {
 	q.Register("reports:build", func(context.Context, Message) error { return nil })
 
 	payload := []byte{0, 1, 2, '{', 0xff}
-	result, err := q.Dispatch(
+	result, err := q.Dispatch(context.Background(),
 		NewJob("reports:build").
 			Payload(payload).
 			OnQueue("critical"),
@@ -93,7 +93,7 @@ func TestQueueDirectDeliveryPreservesRawHandlerPayload(t *testing.T) {
 	if err := q.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start workers: %v", err)
 	}
-	result, err := q.Dispatch(NewJob("reports:raw").Payload(payload))
+	result, err := q.Dispatch(context.Background(), NewJob("reports:raw").Payload(payload))
 	if err != nil {
 		t.Fatalf("dispatch raw payload: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestQueueDirectDeliveryReservedTypesUseLegacyEnvelope(t *testing.T) {
 			}
 			q.Register(jobType, func(context.Context, Message) error { return nil })
 
-			result, err := q.Dispatch(NewJob(jobType).Payload([]byte(`{"application":true}`)))
+			result, err := q.Dispatch(context.Background(), NewJob(jobType).Payload([]byte(`{"application":true}`)))
 			if err != nil {
 				t.Fatalf("dispatch reserved type: %v", err)
 			}
@@ -163,7 +163,7 @@ func TestLegacyDirectEnvelopeOptionSupportsWorkerFirstRollout(t *testing.T) {
 	}
 	q.Register("reports:legacy-rollout", func(context.Context, Message) error { return nil })
 
-	result, err := q.Dispatch(NewJob("reports:legacy-rollout").Payload([]byte(`{"id":1}`)))
+	result, err := q.Dispatch(context.Background(), NewJob("reports:legacy-rollout").Payload([]byte(`{"id":1}`)))
 	if err != nil {
 		t.Fatalf("dispatch legacy rollout: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestLegacyDirectEnvelopeExecutesOnUpgradedWorker(t *testing.T) {
 	if err := q.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start upgraded worker: %v", err)
 	}
-	result, err := q.Dispatch(NewJob("reports:legacy-backlog").Payload([]byte(`{"id":7}`)))
+	result, err := q.Dispatch(context.Background(), NewJob("reports:legacy-backlog").Payload([]byte(`{"id":7}`)))
 	if err != nil {
 		t.Fatalf("dispatch legacy backlog job: %v", err)
 	}
@@ -233,13 +233,13 @@ func TestNestedLegacyDeliveryShadowsParentMetadata(t *testing.T) {
 		return nil
 	})
 	q.Register("reports:parent", func(ctx context.Context, _ Message) error {
-		_, dispatchErr := q.WithContext(ctx).Dispatch(NewJob("bus:callback").Payload([]byte(`{"nested":true}`)))
+		_, dispatchErr := q.Dispatch(ctx, NewJob("bus:callback").Payload([]byte(`{"nested":true}`)))
 		return dispatchErr
 	})
 	if err := q.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start workers: %v", err)
 	}
-	if _, err := q.Dispatch(NewJob("reports:parent")); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("reports:parent")); err != nil {
 		t.Fatalf("dispatch parent: %v", err)
 	}
 	if metadata := <-metadataSeen; metadata != (busruntime.DeliveryMetadata{}) {

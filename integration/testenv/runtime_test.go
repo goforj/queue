@@ -10,8 +10,7 @@ import (
 type runtimeNoWorkersStub struct{}
 
 func (runtimeNoWorkersStub) Driver() queue.Driver                { return queue.DriverSync }
-func (runtimeNoWorkersStub) Dispatch(any) error                  { return nil }
-func (runtimeNoWorkersStub) WithContext(context.Context) Runtime { return runtimeNoWorkersStub{} }
+func (runtimeNoWorkersStub) Dispatch(context.Context, any) error { return nil }
 func (runtimeNoWorkersStub) Register(string, queue.Handler)      {}
 func (runtimeNoWorkersStub) StartWorkers(context.Context) error  { return nil }
 func (runtimeNoWorkersStub) Shutdown(context.Context) error      { return nil }
@@ -22,8 +21,7 @@ type runtimeWorkersStub struct {
 }
 
 func (r *runtimeWorkersStub) Driver() queue.Driver                { return queue.DriverSync }
-func (r *runtimeWorkersStub) Dispatch(any) error                  { return nil }
-func (r *runtimeWorkersStub) WithContext(context.Context) Runtime { return r }
+func (r *runtimeWorkersStub) Dispatch(context.Context, any) error { return nil }
 func (r *runtimeWorkersStub) Register(string, queue.Handler)      {}
 func (r *runtimeWorkersStub) StartWorkers(context.Context) error  { return nil }
 func (r *runtimeWorkersStub) Shutdown(context.Context) error      { return nil }

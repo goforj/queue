@@ -164,7 +164,7 @@ func TestObservabilityIntegration_AllBackends(t *testing.T) {
 				okJob := queue.NewJob(okType).
 					Payload(scenarioPayload{ID: 1, Name: "obs-ok"}).
 					OnQueue(fx.queue)
-				requireScenarioNoErr(t, "dispatch_success", q.Dispatch(okJob))
+				requireScenarioNoErr(t, "dispatch_success", q.Dispatch(context.Background(), okJob))
 				select {
 				case <-okDone:
 				case <-time.After(12 * time.Second):
@@ -177,7 +177,7 @@ func TestObservabilityIntegration_AllBackends(t *testing.T) {
 					Payload(scenarioPayload{ID: 2, Name: "obs-fail"}).
 					OnQueue(fx.queue).
 					Retry(0)
-				requireScenarioNoErr(t, "dispatch_terminal_failure", q.Dispatch(failJob))
+				requireScenarioNoErr(t, "dispatch_terminal_failure", q.Dispatch(context.Background(), failJob))
 				waitForObservabilityScenario(t, "terminal_failure_attempts", 12*time.Second, func() bool {
 					return failedCalls.Load() >= 1
 				})
@@ -190,7 +190,7 @@ func TestObservabilityIntegration_AllBackends(t *testing.T) {
 						OnQueue(fx.queue).
 						Retry(1).
 						Backoff(20 * time.Millisecond)
-					requireScenarioNoErr(t, "dispatch_retried_job", q.Dispatch(retryJob))
+					requireScenarioNoErr(t, "dispatch_retried_job", q.Dispatch(context.Background(), retryJob))
 					waitForObservabilityScenario(t, "retried_job_attempts", 12*time.Second, func() bool {
 						return failedCalls.Load() >= 3
 					})
@@ -459,10 +459,9 @@ func waitForObservabilityScenario(t *testing.T, scenario string, timeout time.Du
 
 type noStatsQueue struct{}
 
-func (noStatsQueue) Driver() queue.Driver                     { return queue.DriverSync }
-func (noStatsQueue) StartWorkers(context.Context) error       { return nil }
-func (noStatsQueue) Workers(int) QueueRuntime                 { return noStatsQueue{} }
-func (noStatsQueue) Shutdown(context.Context) error           { return nil }
-func (noStatsQueue) Register(string, queue.Handler)           {}
-func (noStatsQueue) Dispatch(any) error                       { return nil }
-func (noStatsQueue) WithContext(context.Context) QueueRuntime { return noStatsQueue{} }
+func (noStatsQueue) Driver() queue.Driver                { return queue.DriverSync }
+func (noStatsQueue) StartWorkers(context.Context) error  { return nil }
+func (noStatsQueue) Workers(int) QueueRuntime            { return noStatsQueue{} }
+func (noStatsQueue) Shutdown(context.Context) error      { return nil }
+func (noStatsQueue) Register(string, queue.Handler)      {}
+func (noStatsQueue) Dispatch(context.Context, any) error { return nil }

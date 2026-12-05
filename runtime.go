@@ -216,7 +216,6 @@ type Queue struct {
 	b                    workflow.Engine
 	workflowMode         runtimehook.WorkflowMode
 	lifecycle            runtimehook.DriverLifecycle
-	ctx                  context.Context
 	legacyDirectEnvelope bool
 }
 
@@ -469,19 +468,8 @@ func (r *Queue) WithWorkers(count int) *Queue {
 	return r
 }
 
-// WithContext returns a derived queue handle bound to ctx.
-// @group Queue
-func (r *Queue) WithContext(ctx context.Context) *Queue {
-	if r == nil {
-		return nil
-	}
-	clone := *r
-	clone.ctx = ctx
-	return &clone
-}
-
 // Dispatch enqueues a high-level job using its application type and exact
-// payload bytes together with the queue's bound context.
+// payload bytes with the supplied context.
 // @group Queue
 //
 // Example: dispatch
@@ -496,12 +484,11 @@ func (r *Queue) WithContext(ctx context.Context) *Queue {
 //	}
 //	defer q.Shutdown(context.Background())
 //	job := queue.NewJob("emails:send").Payload(map[string]any{"id": 1}).OnQueue("default")
-//	_, _ = q.Dispatch(job)
-func (r *Queue) Dispatch(job Job) (DispatchResult, error) {
+//	_, _ = q.Dispatch(context.Background(), job)
+func (r *Queue) Dispatch(ctx context.Context, job Job) (DispatchResult, error) {
 	if r == nil {
 		return DispatchResult{}, fmt.Errorf("runtime is nil")
 	}
-	ctx := r.ctx
 	if ctx == nil {
 		ctx = context.Background()
 	}

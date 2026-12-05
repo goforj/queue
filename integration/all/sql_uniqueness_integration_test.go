@@ -43,7 +43,7 @@ func TestSQLiteIntegrationCanonicalUniqueAcrossPublicClients(t *testing.T) {
 		producer := producer
 		go func() {
 			<-start
-			_, dispatchErr := producer.Dispatch(newUniqueJob())
+			_, dispatchErr := producer.Dispatch(context.Background(), newUniqueJob())
 			results <- dispatchErr
 		}()
 	}
@@ -69,7 +69,7 @@ func TestSQLiteIntegrationCanonicalUniqueAcrossPublicClients(t *testing.T) {
 	shutdownQueue(t, second)
 	restarted := newStartedUniqueSQLiteQueue(t, cfg, queueName)
 	restarted.Register(jobType, func(context.Context, Message) error { return nil })
-	if _, err := restarted.Dispatch(newUniqueJob()); !errors.Is(err, ErrDuplicate) {
+	if _, err := restarted.Dispatch(context.Background(), newUniqueJob()); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("restarted public producer dispatch error = %v, want ErrDuplicate", err)
 	}
 }

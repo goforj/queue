@@ -69,7 +69,7 @@ q.Register("reports:build", buildReport)
 q.Register("reports:publish", publishReport)
 q.Register("reports:failed", recordFailure)
 
-_, err = q.Dispatch(queue.NewJob("reports:build").Payload(payload))
+_, err = q.Dispatch(context.Background(), queue.NewJob("reports:build").Payload(payload))
 if err != nil {
 	return err
 }

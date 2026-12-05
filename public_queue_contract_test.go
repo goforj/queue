@@ -39,7 +39,7 @@ func TestPublicQueueContractNilRegistrationIsNoop(t *testing.T) {
 			if err := q.StartWorkers(context.Background()); err != nil {
 				t.Fatalf("start workers: %v", err)
 			}
-			if _, err := q.Dispatch(queue.NewJob(jobType)); err == nil {
+			if _, err := q.Dispatch(context.Background(), queue.NewJob(jobType)); err == nil {
 				t.Fatal("nil registration created a delivery target")
 			} else if message := err.Error(); !strings.Contains(message, "handler") || !strings.Contains(message, "registered") {
 				t.Fatalf("nil registration dispatch error = %v, want missing handler", err)
@@ -51,7 +51,7 @@ func TestPublicQueueContractNilRegistrationIsNoop(t *testing.T) {
 				return nil
 			})
 			q.Register(jobType, nil)
-			if _, err := q.Dispatch(queue.NewJob(jobType)); err != nil {
+			if _, err := q.Dispatch(context.Background(), queue.NewJob(jobType)); err != nil {
 				t.Fatalf("dispatch after nil replacement: %v", err)
 			}
 			if calls.Load() != 1 {
@@ -90,7 +90,7 @@ func TestPublicQueueContractDirectDispatchPreservesMessageIdentity(t *testing.T)
 		t.Fatalf("start workers: %v", err)
 	}
 
-	result, err := q.Dispatch(
+	result, err := q.Dispatch(context.Background(),
 		queue.NewJob("contract:direct").
 			Payload(wantPayload).
 			OnQueue("default"),
@@ -388,7 +388,7 @@ func TestPublicQueueContractRetryEventuallySucceeds(t *testing.T) {
 		t.Fatalf("start workers: %v", err)
 	}
 
-	result, err := q.Dispatch(queue.NewJob("contract:retry").OnQueue("default").Retry(2))
+	result, err := q.Dispatch(context.Background(), queue.NewJob("contract:retry").OnQueue("default").Retry(2))
 	if err != nil {
 		t.Fatalf("dispatch retrying job: %v", err)
 	}
@@ -425,7 +425,7 @@ func TestPublicQueueContractUniqueValidationReachesFacade(t *testing.T) {
 		}
 	})
 
-	if _, err := q.Dispatch(queue.NewJob("contract:unique").UniqueFor(-time.Second)); err == nil {
+	if _, err := q.Dispatch(context.Background(), queue.NewJob("contract:unique").UniqueFor(-time.Second)); err == nil {
 		t.Fatal("negative uniqueness TTL must fail public dispatch")
 	}
 	if calls.Load() != 0 {
@@ -453,10 +453,10 @@ func TestPublicQueueContractUniqueUsesLogicalJob(t *testing.T) {
 		Payload(map[string]int{"account_id": 42}).
 		OnQueue("critical").
 		UniqueFor(time.Minute)
-	if _, err := q.Dispatch(job); err != nil {
+	if _, err := q.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("first dispatch: %v", err)
 	}
-	if _, err := q.Dispatch(job); !errors.Is(err, queue.ErrDuplicate) {
+	if _, err := q.Dispatch(context.Background(), job); !errors.Is(err, queue.ErrDuplicate) {
 		t.Fatalf("second dispatch error = %v, want ErrDuplicate", err)
 	}
 }
@@ -486,7 +486,7 @@ func TestPublicQueueContractObserverSpansEveryLayer(t *testing.T) {
 		}
 	})
 
-	result, err := q.Dispatch(queue.NewJob("contract:observed").OnQueue("default"))
+	result, err := q.Dispatch(context.Background(), queue.NewJob("contract:observed").OnQueue("default"))
 	if err != nil {
 		t.Fatalf("dispatch observed job: %v", err)
 	}
@@ -612,7 +612,7 @@ func TestPublicQueueContractObserverUsesEffectiveQueueAcrossDirectAndWorkflows(t
 		t.Fatalf("start workers: %v", err)
 	}
 
-	direct, err := q.Dispatch(
+	direct, err := q.Dispatch(context.Background(),
 		queue.NewJob("contract:effective-queue:direct").OnQueue(logicalQueue),
 	)
 	if err != nil {
@@ -632,7 +632,7 @@ func TestPublicQueueContractObserverUsesEffectiveQueueAcrossDirectAndWorkflows(t
 	if err != nil {
 		t.Fatalf("dispatch batch: %v", err)
 	}
-	whitespaceDirect, err := q.Dispatch(
+	whitespaceDirect, err := q.Dispatch(context.Background(),
 		queue.NewJob("contract:effective-whitespace:direct").OnQueue(whitespaceQueue),
 	)
 	if err != nil {
@@ -652,7 +652,7 @@ func TestPublicQueueContractObserverUsesEffectiveQueueAcrossDirectAndWorkflows(t
 	if err != nil {
 		t.Fatalf("dispatch whitespace batch: %v", err)
 	}
-	defaultDirect, err := q.Dispatch(
+	defaultDirect, err := q.Dispatch(context.Background(),
 		queue.NewJob("contract:effective-default:direct"),
 	)
 	if err != nil {
@@ -949,8 +949,8 @@ func TestPublicQueueContractLookupUsesOneNotFoundError(t *testing.T) {
 	}
 }
 
-// TestPublicQueueContractContextHandlesShareLifecycle verifies derived handles do not fork registration, worker, or shutdown state.
-func TestPublicQueueContractContextHandlesShareLifecycle(t *testing.T) {
+// TestPublicQueueContractDispatchContext verifies dispatch propagates context without changing the queue lifecycle.
+func TestPublicQueueContractDispatchContext(t *testing.T) {
 	type contextKey string
 	const markerKey contextKey = "public-contract-marker"
 
@@ -958,11 +958,7 @@ func TestPublicQueueContractContextHandlesShareLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new workerpool queue: %v", err)
 	}
-	derived := q.WithContext(context.WithValue(context.Background(), markerKey, "derived"))
 	t.Cleanup(func() {
-		if shutdownErr := derived.Shutdown(context.Background()); shutdownErr != nil {
-			t.Errorf("derived shutdown: %v", shutdownErr)
-		}
 		if shutdownErr := q.Shutdown(context.Background()); shutdownErr != nil {
 			t.Errorf("base shutdown: %v", shutdownErr)
 		}
@@ -974,34 +970,35 @@ func TestPublicQueueContractContextHandlesShareLifecycle(t *testing.T) {
 		seen <- value
 		return nil
 	})
-	if err := derived.StartWorkers(context.Background()); err != nil {
-		t.Fatalf("start workers through derived handle: %v", err)
+	if err := q.StartWorkers(context.Background()); err != nil {
+		t.Fatalf("start workers: %v", err)
 	}
 	if err := q.StartWorkers(context.Background()); err != nil {
-		t.Fatalf("idempotent start through base handle: %v", err)
+		t.Fatalf("idempotent start: %v", err)
 	}
 	if err := q.Ready(context.Background()); err != nil {
 		t.Fatalf("ready: %v", err)
 	}
-	if _, err := derived.Dispatch(queue.NewJob("contract:lifecycle").OnQueue("default")); err != nil {
-		t.Fatalf("dispatch through derived handle: %v", err)
+	ctx := context.WithValue(t.Context(), markerKey, "request-42")
+	if _, err := q.Dispatch(ctx, queue.NewJob("contract:lifecycle").OnQueue("default")); err != nil {
+		t.Fatalf("dispatch: %v", err)
 	}
 	select {
 	case value := <-seen:
-		if value != "derived" {
-			t.Fatalf("handler context marker = %q, want %q", value, "derived")
+		if value != "request-42" {
+			t.Fatalf("handler context marker = %q, want %q", value, "request-42")
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("workerpool handler did not run")
 	}
 
 	if err := q.Shutdown(context.Background()); err != nil {
-		t.Fatalf("shutdown through base handle: %v", err)
+		t.Fatalf("shutdown: %v", err)
 	}
-	if err := derived.Shutdown(context.Background()); err != nil {
-		t.Fatalf("idempotent shutdown through derived handle: %v", err)
+	if err := q.Shutdown(context.Background()); err != nil {
+		t.Fatalf("idempotent shutdown: %v", err)
 	}
-	if _, err := derived.Dispatch(queue.NewJob("contract:lifecycle").OnQueue("default")); !errors.Is(err, queue.ErrQueuerShuttingDown) {
-		t.Fatalf("dispatch after shared shutdown error = %v, want ErrQueuerShuttingDown", err)
+	if _, err := q.Dispatch(ctx, queue.NewJob("contract:lifecycle").OnQueue("default")); !errors.Is(err, queue.ErrQueuerShuttingDown) {
+		t.Fatalf("dispatch after shutdown error = %v, want ErrQueuerShuttingDown", err)
 	}
 }

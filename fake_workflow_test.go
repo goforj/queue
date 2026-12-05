@@ -262,21 +262,21 @@ func TestFakeQueueWorkflowBuilderRedispatchRecordsEachAcceptance(t *testing.T) {
 // reject deferred errors, preserve direct correlation, and own mutable options.
 func TestFakeQueueDispatchValidationMetadataAndIsolation(t *testing.T) {
 	fake := NewFake()
-	if err := fake.Dispatch(NewJob("invalid:retry").Retry(-1)); err == nil {
+	if err := fake.Dispatch(context.Background(), NewJob("invalid:retry").Retry(-1)); err == nil {
 		t.Fatal("negative retry dispatch error = nil")
 	}
-	if err := fake.Dispatch(NewJob("invalid:payload").Payload(fakeWorkflowFailingPayload{})); err == nil {
+	if err := fake.Dispatch(context.Background(), NewJob("invalid:payload").Payload(fakeWorkflowFailingPayload{})); err == nil {
 		t.Fatal("failing payload dispatch error = nil")
 	}
 	fake.AssertNothingDispatched(t)
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := fake.WithContext(canceled).Dispatch(NewJob("invalid:before-context").Retry(-1)); err == nil || errors.Is(err, context.Canceled) {
+	if err := fake.Dispatch(canceled, NewJob("invalid:before-context").Retry(-1)); err == nil || errors.Is(err, context.Canceled) {
 		t.Fatalf("invalid canceled dispatch error = %v, want validation precedence", err)
 	}
 
 	job := NewJob("reports:build").Payload([]byte(`{"id":1}`)).Timeout(time.Second).Retry(2).Backoff(time.Millisecond)
-	if err := fake.Dispatch(job); err != nil {
+	if err := fake.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch job: %v", err)
 	}
 	originalOptions := DriverOptions(job)
@@ -321,7 +321,7 @@ func TestFakeQueueDispatchValidationMetadataAndIsolation(t *testing.T) {
 // isolated and Reset clears every canonical projection and lookup.
 func TestFakeQueueWorkflowSnapshotsAndReset(t *testing.T) {
 	fake := NewFake()
-	if err := fake.Dispatch(NewJob("direct:job")); err != nil {
+	if err := fake.Dispatch(context.Background(), NewJob("direct:job")); err != nil {
 		t.Fatalf("dispatch direct job: %v", err)
 	}
 	chainID, err := fake.Chain(NewJob("chain:job").Payload(json.RawMessage(`{"value":1}`))).Dispatch(context.Background())
@@ -466,7 +466,7 @@ func TestFakeQueueConcurrentViews(t *testing.T) {
 			for iteration := 0; iteration < 40; iteration++ {
 				switch worker % 5 {
 				case 0:
-					errorsSeen <- fake.WithContext(context.Background()).Dispatch(NewJob("direct:concurrent"))
+					errorsSeen <- fake.Dispatch(context.Background(), NewJob("direct:concurrent"))
 				case 1:
 					chainID, err := fake.Chain(NewJob("chain:concurrent")).Dispatch(context.Background())
 					errorsSeen <- err

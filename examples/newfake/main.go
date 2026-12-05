@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/queue"
 )
@@ -15,7 +16,7 @@ func main() {
 
 	// Example: fake queue assertions
 	fake := queue.NewFake()
-	_ = fake.Dispatch(
+	_ = fake.Dispatch(context.Background(),
 		queue.NewJob("emails:send").
 			Payload(map[string]any{"id": 1}).
 			OnQueue("critical"),
