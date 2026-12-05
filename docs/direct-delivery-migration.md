@@ -70,6 +70,12 @@ Pre-version high-level workflow envelopes contained freshly generated correlatio
 
 The current release retains dual claims unconditionally. A future release may stop writing historical keys only after the last old SQL producer has been removed and at least the longest `UniqueFor` duration it could have written has elapsed. Operators do not need to delete existing lock rows; normal expiry pruning removes both formats. The historical delimiter format can conflate distinct canonical jobs, such as type `a` with payload `b:c` and type `a:b` with payload `c` on the same queue, so the transition conservatively retains those false collisions until historical claiming is retired. Canonical version-one identity provides stable logical uniqueness for new work.
 
+## Trace propagation
+
+Use `queue.WithContextPropagator(propagator)` on the producer and worker to carry trace metadata across transports. Queue stores the selected fields in delivery metadata and preserves the worker's deadline and cancellation when it restores them. Workers also understand the context field in legacy delivery envelopes.
+
+For a Redis deployment, upgrade the driver with the root Queue module so the worker can restore context before reporting job observations.
+
 ## Compatibility Classification
 
 - **Source/API:** Existing root direct-delivery calls retain their signatures. Driver metadata helpers and `WithLegacyDirectEnvelope` are additive advanced APIs. The current release separately removes the retired `bus` package; follow the [legacy API migration guide](legacy-api-migration.md).

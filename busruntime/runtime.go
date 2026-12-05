@@ -260,6 +260,8 @@ const DeliveryMetadataVersion = 1
 // changing its application type or payload. Its JSON representation is the
 // canonical persisted and transported driver metadata record.
 type DeliveryMetadata struct {
+	// Context contains an optional JSON object of application-selected propagation fields.
+	Context       string        `json:"context,omitempty"`
 	Continuation  *Continuation `json:"continuation,omitempty"`
 	SchemaVersion int           `json:"schema_version"`
 	DispatchID    string        `json:"dispatch_id,omitempty"`

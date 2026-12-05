@@ -24,11 +24,17 @@ type redisWorker struct {
 	mux          *backend.ServeMux
 	obs          queue.Observer
 	ctxDecorator func(context.Context) context.Context
+	ctxPreparer  func(context.Context, queue.Job) context.Context
 
 	mu       sync.Mutex
 	started  bool
 	draining bool
 	stopDone chan struct{}
+}
+
+// SetHandlerContextPreparer restores delivery metadata before Redis decorates or observes a job.
+func (w *redisWorker) SetHandlerContextPreparer(fn func(context.Context, queue.Job) context.Context) {
+	w.ctxPreparer = fn
 }
 
 type redisTransportDelivery struct {
@@ -66,11 +72,6 @@ func redisTransportDeliveryFromContext(ctx context.Context) redisTransportDelive
 // processTask decorates application context while deriving delivery and event
 // facts exclusively from the transport snapshot captured by Register.
 func (w *redisWorker) processTask(ctx context.Context, job *backend.Task, handler queue.Handler, transport redisTransportDelivery) error {
-	if w.ctxDecorator != nil {
-		if decorated := w.ctxDecorator(ctx); decorated != nil {
-			ctx = busruntime.PreserveDeliveryContext(ctx, decorated)
-		}
-	}
 	maxRetry := redisApplicationMaxRetry(job, transport.maxRetry)
 	physicalAttempt := busruntime.DeliveryAttempt{Number: transport.attempt, MaxRetry: maxRetry}
 	queueName := queuecore.NormalizeQueueName(transport.queue)
@@ -82,6 +83,14 @@ func (w *redisWorker) processTask(ctx context.Context, job *backend.Task, handle
 		transport.attempt,
 	)
 	delivery = redisJobWithDriverMetadata(delivery, job.Headers())
+	if w.ctxPreparer != nil {
+		ctx = w.ctxPreparer(ctx, delivery)
+	}
+	if w.ctxDecorator != nil {
+		if decorated := w.ctxDecorator(ctx); decorated != nil {
+			ctx = busruntime.PreserveDeliveryContext(ctx, decorated)
+		}
+	}
 	if w.obs == nil {
 		return redisSettlementError(physicalAttempt, handler(ctx, delivery))
 	}
