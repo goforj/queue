@@ -24,15 +24,15 @@ replace github.com/goforj/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
-	github.com/goforj/queue v0.4.0
-	github.com/goforj/queue/driver/mysqlqueue v0.4.0
-	github.com/goforj/queue/driver/natsqueue v0.4.0
-	github.com/goforj/queue/driver/postgresqueue v0.4.0
-	github.com/goforj/queue/driver/rabbitmqqueue v0.4.0
-	github.com/goforj/queue/driver/redisqueue v0.4.0
-	github.com/goforj/queue/driver/sqlitequeue v0.4.0
-	github.com/goforj/queue/driver/sqsqueue v0.4.0
-	github.com/goforj/queue/driver/temporalqueue v0.4.0
+	github.com/goforj/queue v0.4.1
+	github.com/goforj/queue/driver/mysqlqueue v0.4.1
+	github.com/goforj/queue/driver/natsqueue v0.4.1
+	github.com/goforj/queue/driver/postgresqueue v0.4.1
+	github.com/goforj/queue/driver/rabbitmqqueue v0.4.1
+	github.com/goforj/queue/driver/redisqueue v0.4.1
+	github.com/goforj/queue/driver/sqlitequeue v0.4.1
+	github.com/goforj/queue/driver/sqsqueue v0.4.1
+	github.com/goforj/queue/driver/temporalqueue v0.4.1
 	github.com/hibiken/asynq v0.26.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/rabbitmq/amqp091-go v1.17.0
@@ -81,7 +81,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/goforj/queue/driver/sqlqueuecore v0.4.0 // indirect
+	github.com/goforj/queue/driver/sqlqueuecore v0.4.1 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
