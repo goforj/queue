@@ -53,7 +53,7 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 		producer := producer
 		go func() {
 			<-start
-			_, dispatchErr := producer.Dispatch(newUniqueJob())
+			_, dispatchErr := producer.Dispatch(context.Background(), newUniqueJob())
 			results <- dispatchErr
 		}()
 	}
@@ -97,13 +97,13 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = restarted.Shutdown(context.Background()) })
 
-	if _, err := restarted.Dispatch(newUniqueJob()); !errors.Is(err, ErrDuplicate) {
+	if _, err := restarted.Dispatch(context.Background(), newUniqueJob()); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("restarted producer dispatch error = %v, want ErrDuplicate", err)
 	}
 
 	deadline := time.Now().Add(ttl + 3*time.Second)
 	for {
-		_, err = restarted.Dispatch(newUniqueJob())
+		_, err = restarted.Dispatch(context.Background(), newUniqueJob())
 		if err == nil {
 			break
 		}

@@ -18,7 +18,7 @@ import (
 // TestReadmeManualSnippetsCompile prevents curated README examples from drifting beyond public API signatures.
 func TestReadmeManualSnippetsCompile(t *testing.T) {
 	// The helpers mirror curated manual README snippets that have drifted before,
-	// including Dispatch/WithContext(ctx).Dispatch and handler signatures.
+	// including context-first dispatch and handler signatures.
 	_ = []any{
 		compileQuickStartQueueSnippet,
 		compileQuickStartWorkflowSnippet,
@@ -76,7 +76,7 @@ func compileQuickStartQueueSnippet(q *queue.Queue) {
 	_ = q.StartWorkers(context.Background())
 	defer q.Shutdown(context.Background())
 
-	_, _ = q.Dispatch(
+	_, _ = q.Dispatch(context.Background(),
 		queue.NewJob("emails:send").
 			Payload(EmailPayload{To: "user@example.com"}),
 	)
@@ -144,7 +144,7 @@ func compileJobBuilderOptionsSnippet(q *queue.Queue) {
 		Delay(2 * time.Second).
 		UniqueFor(45 * time.Second)
 
-	_, _ = q.Dispatch(job)
+	_, _ = q.Dispatch(context.Background(), job)
 
 	q.Register("emails:send", func(ctx context.Context, m queue.Message) error {
 		var payload EmailPayload

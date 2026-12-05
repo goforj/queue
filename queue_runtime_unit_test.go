@@ -290,7 +290,7 @@ func TestQueueCommonDispatchAndNativeRuntimeWrappers(t *testing.T) {
 	}
 
 	type emailJob struct{ ID int }
-	if err := q.Dispatch(emailJob{ID: 1}); err != nil {
+	if err := q.Dispatch(context.Background(), emailJob{ID: 1}); err != nil {
 		t.Fatalf("dispatch wrapper failed: %v", err)
 	}
 	if len(inner.dispatched) != 1 || inner.dispatched[0].Type != "emailJob" {
@@ -316,45 +316,6 @@ func TestQueueCommonDispatchAndNativeRuntimeWrappers(t *testing.T) {
 	}
 	if worker.drainCalls != 1 || worker.stopCalls != 0 || inner.shutdowns != 1 {
 		t.Fatalf("native drain/runtime close/inner close calls = %d/%d/%d, want 1/0/1", worker.drainCalls, worker.stopCalls, inner.shutdowns)
-	}
-}
-
-func TestRuntimeWithContextSharesLifecycleState(t *testing.T) {
-	native := &nativeQueueRuntime{
-		common:  &queueCommon{cfg: Config{DefaultQueue: "default"}},
-		runtime: &runtimeBackendStub{},
-		nativeQueueRuntimeState: &nativeQueueRuntimeState{
-			registered: map[string]Handler{},
-		},
-	}
-	nativeDerived, ok := native.WithContext(context.Background()).(*nativeQueueRuntime)
-	if !ok {
-		t.Fatal("expected a derived native runtime")
-	}
-	if nativeDerived.nativeQueueRuntimeState != native.nativeQueueRuntimeState {
-		t.Fatal("derived native runtime does not share lifecycle state")
-	}
-	nativeDerived.Workers(3)
-	if native.workers != 3 {
-		t.Fatalf("native worker count = %d, want shared value 3", native.workers)
-	}
-
-	external := &externalQueueRuntime{
-		common: &queueCommon{cfg: Config{DefaultQueue: "default"}},
-		externalQueueRuntimeState: &externalQueueRuntimeState{
-			registered: map[string]Handler{},
-		},
-	}
-	externalDerived, ok := external.WithContext(context.Background()).(*externalQueueRuntime)
-	if !ok {
-		t.Fatal("expected a derived external runtime")
-	}
-	if externalDerived.externalQueueRuntimeState != external.externalQueueRuntimeState {
-		t.Fatal("derived external runtime does not share lifecycle state")
-	}
-	externalDerived.Workers(5)
-	if external.workers != 5 {
-		t.Fatalf("external worker count = %d, want shared value 5", external.workers)
 	}
 }
 
@@ -427,11 +388,11 @@ func TestQueueCommonDispatchPhysicalizesTargetQueues(t *testing.T) {
 		},
 	}
 
-	if err := q.Dispatch(NewJob("job:explicit").OnQueue("reports")); err != nil {
+	if err := q.Dispatch(context.Background(), NewJob("job:explicit").OnQueue("reports")); err != nil {
 		t.Fatalf("dispatch explicit queue: %v", err)
 	}
 	type inferredJob struct{ ID int }
-	if err := q.Dispatch(inferredJob{ID: 7}); err != nil {
+	if err := q.Dispatch(context.Background(), inferredJob{ID: 7}); err != nil {
 		t.Fatalf("dispatch inferred job: %v", err)
 	}
 
@@ -477,10 +438,10 @@ func TestExternalQueueRuntimeRegisterShutdownAndWorkers(t *testing.T) {
 	if _, ok := worker.registered["job:external"]; !ok {
 		t.Fatal("expected register to forward to started external worker")
 	}
-	if err := q.Dispatch(NewJob("job:external").OnQueue("default")); err != nil {
+	if err := q.Dispatch(context.Background(), NewJob("job:external").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch wrapper failed: %v", err)
 	}
-	if err := q.Dispatch(NewJob("job:external").OnQueue("default")); err != nil {
+	if err := q.Dispatch(context.Background(), NewJob("job:external").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch ctx failed: %v", err)
 	}
 	if err := q.Shutdown(nil); err != nil {
@@ -604,7 +565,7 @@ func TestRuntimeNewRegistrationIsLiveDuringBlockedStart(t *testing.T) {
 			<-worker.startEntered
 
 			var firstCalls, replacementCalls int
-			registrationRuntime := runtime.WithContext(context.Background())
+			registrationRuntime := runtime
 			registrationRuntime.Register("job:late", func(context.Context, Job) error {
 				firstCalls++
 				return nil
@@ -870,7 +831,7 @@ func TestNativeRuntimeShutdownClosesNeverStartedBackend(t *testing.T) {
 	if err := runtime.StartWorkers(context.Background()); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("start after shutdown error = %v, want ErrQueuerShuttingDown", err)
 	}
-	if err := runtime.Dispatch(NewJob("job:closed")); !errors.Is(err, ErrQueuerShuttingDown) {
+	if err := runtime.Dispatch(context.Background(), NewJob("job:closed")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("dispatch after shutdown error = %v, want ErrQueuerShuttingDown", err)
 	}
 }
@@ -910,7 +871,7 @@ func TestExternalRuntimeShutdownLatchesIntentDuringStart(t *testing.T) {
 	if worker.registered["job:after-startup-drain"] != nil {
 		t.Fatal("post-drain registration reached the external worker")
 	}
-	if err := runtime.Dispatch(NewJob("job:rejected").OnQueue("default")); !errors.Is(err, ErrQueuerShuttingDown) {
+	if err := runtime.Dispatch(context.Background(), NewJob("job:rejected").OnQueue("default")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("dispatch during startup drain = %v, want ErrQueuerShuttingDown", err)
 	}
 	if err := runtime.StartWorkers(context.Background()); !errors.Is(err, ErrQueuerShuttingDown) {
@@ -962,7 +923,7 @@ func TestNativeRuntimeShutdownLatchesIntentDuringStart(t *testing.T) {
 	if worker.registered["job:after-startup-drain"] != nil {
 		t.Fatal("post-drain registration reached the native backend")
 	}
-	if err := runtime.Dispatch(NewJob("job:rejected")); !errors.Is(err, ErrQueuerShuttingDown) {
+	if err := runtime.Dispatch(context.Background(), NewJob("job:rejected")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("dispatch during startup drain = %v, want ErrQueuerShuttingDown", err)
 	}
 	if err := runtime.StartWorkers(context.Background()); !errors.Is(err, ErrQueuerShuttingDown) {
@@ -1164,7 +1125,7 @@ func TestRuntimeShutdownWaitsForDispatchLease(t *testing.T) {
 			producer := &queueBackendRecorder{dispatchEntered: entered, releaseDispatch: release}
 			runtime := test.construct(backend, producer)
 			dispatchResult := make(chan error, 1)
-			go func() { dispatchResult <- runtime.Dispatch(NewJob("job:leased")) }()
+			go func() { dispatchResult <- runtime.Dispatch(context.Background(), NewJob("job:leased")) }()
 			<-entered
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 			defer cancel()
@@ -1216,7 +1177,7 @@ func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
 	continuationCtx, releaseContinuation := runtime.continuationScope().Permit(context.Background())
 	dispatchResult := make(chan error, 1)
 	go func() {
-		dispatchResult <- runtime.WithContext(continuationCtx).Dispatch(NewJob("job:late-continuation"))
+		dispatchResult <- runtime.Dispatch(continuationCtx, NewJob("job:late-continuation"))
 	}()
 	<-producer.dispatchEntered
 	// Handler return expires its permit, but the operation it admitted still owns the producer until Dispatch returns.
@@ -1272,7 +1233,7 @@ func TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose(t *tes
 	continuationCtx, releaseContinuation := runtime.continuationScope().Permit(context.Background())
 	dispatchResult := make(chan error, 1)
 	go func() {
-		dispatchResult <- runtime.WithContext(continuationCtx).Dispatch(NewJob("job:late-native-continuation"))
+		dispatchResult <- runtime.Dispatch(continuationCtx, NewJob("job:late-native-continuation"))
 	}()
 	<-backend.dispatchEntered
 	// The originating handler can return after admission while the dispatch
@@ -1374,16 +1335,16 @@ func TestRuntimeContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
 	foreign := busruntime.NewContinuationScope()
 	foreignCtx, releaseForeign := foreign.Permit(context.Background())
 	defer releaseForeign()
-	if err := runtime.WithContext(foreignCtx).Dispatch(NewJob("job:foreign")); !errors.Is(err, ErrQueuerShuttingDown) {
+	if err := runtime.Dispatch(foreignCtx, NewJob("job:foreign")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("foreign continuation dispatch = %v, want ErrQueuerShuttingDown", err)
 	}
 
 	ownCtx, releaseOwn := runtime.continuationScope().Permit(context.Background())
-	if err := runtime.WithContext(ownCtx).Dispatch(NewJob("job:owned")); err != nil {
+	if err := runtime.Dispatch(ownCtx, NewJob("job:owned")); err != nil {
 		t.Fatalf("owned continuation dispatch: %v", err)
 	}
 	releaseOwn()
-	if err := runtime.WithContext(ownCtx).Dispatch(NewJob("job:escaped")); !errors.Is(err, ErrQueuerShuttingDown) {
+	if err := runtime.Dispatch(ownCtx, NewJob("job:escaped")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("escaped continuation dispatch = %v, want ErrQueuerShuttingDown", err)
 	}
 }

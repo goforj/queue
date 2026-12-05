@@ -141,7 +141,7 @@ func TestTemporalDriverDirectResourceRoutes(t *testing.T) {
 				var id string
 				switch kind {
 				case "job":
-					result, err := q.WithContext(ctx).Dispatch(queue.NewJob("route-business"))
+					result, err := q.Dispatch(ctx, queue.NewJob("route-business"))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -255,7 +255,7 @@ func TestTemporalDriverLegacyJobRoutingReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := first.WithContext(t.Context()).Dispatch(queue.NewJob("legacy-job"))
+	accepted, err := first.Dispatch(t.Context(), queue.NewJob("legacy-job"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestTemporalDriverLegacyJobRoutingReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted, err = current.WithContext(t.Context()).Dispatch(queue.NewJob("legacy-job"))
+	accepted, err = current.Dispatch(t.Context(), queue.NewJob("legacy-job"))
 	if err != nil {
 		t.Fatal(err)
 	}

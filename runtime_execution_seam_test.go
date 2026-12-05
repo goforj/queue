@@ -64,7 +64,7 @@ func TestOrdinaryExecutionWithoutCoordinator(t *testing.T) {
 					t.Fatal(err)
 				}
 				payload := []byte(`{"report":42}`)
-				result, err := q.Dispatch(NewJob("seam:job").Payload(payload).Retry(0))
+				result, err := q.Dispatch(context.Background(), NewJob("seam:job").Payload(payload).Retry(0))
 				if err != nil {
 					t.Fatal(err)
 				}

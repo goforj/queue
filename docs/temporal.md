@@ -34,7 +34,7 @@ Interceptors observing framework-owned workflows must preserve the SDK command s
 ## Portable work
 
 ```go
-result, err := q.Dispatch(queue.NewJob("reports:notify").
+result, err := q.Dispatch(ctx, queue.NewJob("reports:notify").
     Payload([]byte(`{"report_id":42}`)).Retry(2))
 // result.DispatchID identifies this submission, including an ambiguous start.
 

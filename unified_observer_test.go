@@ -26,7 +26,7 @@ func TestWithObserverReceivesEveryEventLayer(t *testing.T) {
 		}
 	})
 
-	if _, err := q.Dispatch(NewJob("reports:build").OnQueue("default")); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("reports:build").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 
@@ -77,7 +77,7 @@ func TestMultipleOptionObserversShareOneEventIdentity(t *testing.T) {
 		}
 	})
 
-	if _, err := q.Dispatch(NewJob("reports:identity").OnQueue("default")); err != nil {
+	if _, err := q.Dispatch(context.Background(), NewJob("reports:identity").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 	for _, kind := range []EventKind{EventEnqueueAccepted, EventProcessStarted, EventJobSucceeded} {

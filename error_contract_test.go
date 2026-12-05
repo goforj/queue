@@ -45,11 +45,11 @@ func TestQueueErrorContract_DispatchCancellation(t *testing.T) {
 		})
 
 		// First dispatch occupies the lone worker and blocks in the handler.
-		if _, err := q.Dispatch(NewJob("job:error-contract:block").OnQueue("default")); err != nil {
+		if _, err := q.Dispatch(context.Background(), NewJob("job:error-contract:block").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch blocking worker job: %v", err)
 		}
 		// Second dispatch fills the queue buffer while the worker is blocked.
-		if _, err := q.Dispatch(NewJob("job:error-contract:block").OnQueue("default")); err != nil {
+		if _, err := q.Dispatch(context.Background(), NewJob("job:error-contract:block").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch queued blocker job: %v", err)
 		}
 		return q, blockHandler
@@ -60,7 +60,7 @@ func TestQueueErrorContract_DispatchCancellation(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		_, err := q.WithContext(ctx).Dispatch(NewJob("job:error-contract:block").OnQueue("default"))
+		_, err := q.Dispatch(ctx, NewJob("job:error-contract:block").OnQueue("default"))
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("expected context.Canceled, got %v", err)
 		}
@@ -72,7 +72,7 @@ func TestQueueErrorContract_DispatchCancellation(t *testing.T) {
 		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-1*time.Second))
 		defer cancel()
 
-		_, err := q.WithContext(ctx).Dispatch(NewJob("job:error-contract:block").OnQueue("default"))
+		_, err := q.Dispatch(ctx, NewJob("job:error-contract:block").OnQueue("default"))
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
 		}
@@ -165,7 +165,7 @@ func TestQueueErrorContract_RuntimeDispatchInputValidation(t *testing.T) {
 	}
 
 	t.Run("nil_job", func(t *testing.T) {
-		err := r.Dispatch(nil)
+		err := r.Dispatch(context.Background(), nil)
 		if err == nil {
 			t.Fatal("expected nil job error")
 		}
@@ -175,7 +175,7 @@ func TestQueueErrorContract_RuntimeDispatchInputValidation(t *testing.T) {
 	})
 
 	t.Run("uninferable_job_type", func(t *testing.T) {
-		err := r.Dispatch(struct{ F func() }{})
+		err := r.Dispatch(context.Background(), struct{ F func() }{})
 		if err == nil {
 			t.Fatal("expected uninferable job type error")
 		}
@@ -235,7 +235,7 @@ func TestQueueErrorContract_WorkflowBuilderValidation(t *testing.T) {
 func TestQueueErrorContract_HighLevelDispatchValidation(t *testing.T) {
 	t.Run("nil_queue_receiver", func(t *testing.T) {
 		var q *Queue
-		_, err := q.Dispatch(NewJob("job:error-contract:nil-queue"))
+		_, err := q.Dispatch(context.Background(), NewJob("job:error-contract:nil-queue"))
 		if err == nil {
 			t.Fatal("expected nil queue receiver error")
 		}
@@ -249,7 +249,7 @@ func TestQueueErrorContract_HighLevelDispatchValidation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("new sync queue: %v", err)
 		}
-		_, err = q.Dispatch(Job{})
+		_, err = q.Dispatch(context.Background(), Job{})
 		if err == nil {
 			t.Fatal("expected invalid job error")
 		}

@@ -87,7 +87,7 @@ func TestNATSIntegration_BindPayloadThroughWorker(t *testing.T) {
 	defer q.Shutdown(context.Background())
 
 	want := payload{ID: 42}
-	if err := q.Dispatch(queue.NewJob("job:nats:bind").Payload(want).OnQueue("default")); err != nil {
+	if err := q.Dispatch(context.Background(), queue.NewJob("job:nats:bind").Payload(want).OnQueue("default")); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestNATSIntegration_ShutdownDrainsQueuedCallbacks(t *testing.T) {
 		t.Fatalf("nats queue start failed: %v", err)
 	}
 
-	if err := q.Dispatch(queue.NewJob("job:nats:drain-backlog").OnQueue("default")); err != nil {
+	if err := q.Dispatch(context.Background(), queue.NewJob("job:nats:drain-backlog").OnQueue("default")); err != nil {
 		t.Fatalf("dispatch first backlog job: %v", err)
 	}
 	select {
@@ -135,7 +135,7 @@ func TestNATSIntegration_ShutdownDrainsQueuedCallbacks(t *testing.T) {
 		t.Fatal("timed out waiting for first backlog job")
 	}
 	for i := 1; i < jobs; i++ {
-		if err := q.Dispatch(queue.NewJob("job:nats:drain-backlog").OnQueue("default")); err != nil {
+		if err := q.Dispatch(context.Background(), queue.NewJob("job:nats:drain-backlog").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch backlog job %d: %v", i, err)
 		}
 	}
@@ -216,7 +216,7 @@ func TestNATSIntegration_OptionBehavior(t *testing.T) {
 		Timeout(timeout).
 		Retry(2).
 		Backoff(backoff)
-	if err := q.Dispatch(job); err != nil {
+	if err := q.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
@@ -255,16 +255,16 @@ func TestNATSIntegration_UniqueDuplicate(t *testing.T) {
 	jobType := "job:nats:unique"
 	payload := []byte("same")
 	first := queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond)
-	if err := q.Dispatch(first); err != nil {
+	if err := q.Dispatch(context.Background(), first); err != nil {
 		t.Fatalf("first dispatch failed: %v", err)
 	}
 	second := queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond)
-	err = q.Dispatch(second)
+	err = q.Dispatch(context.Background(), second)
 	if !errors.Is(err, queue.ErrDuplicate) {
 		t.Fatalf("expected ErrDuplicate, got %v", err)
 	}
 	time.Sleep(600 * time.Millisecond)
-	if err := q.Dispatch(second); err != nil {
+	if err := q.Dispatch(context.Background(), second); err != nil {
 		t.Fatalf("dispatch after ttl failed: %v", err)
 	}
 }

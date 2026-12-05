@@ -70,7 +70,7 @@ func TestTemporalDriverReconcilesLostStartResponse(t *testing.T) {
 				id, err = q.Chain(queue.NewJob("business")).Dispatch(t.Context())
 			} else {
 				var result queue.DispatchResult
-				result, err = q.Dispatch(queue.NewJob("business"))
+				result, err = q.Dispatch(context.Background(), queue.NewJob("business"))
 				id = result.DispatchID
 			}
 			if err != nil || id == "" || !loss.lost.Load() {

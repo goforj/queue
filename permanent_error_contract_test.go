@@ -26,7 +26,7 @@ func TestPublicPermanentStopsRetries(t *testing.T) {
 		return queue.Permanent(cause)
 	})
 
-	_, err = q.Dispatch(queue.NewJob("contract:permanent").Retry(5))
+	_, err = q.Dispatch(context.Background(), queue.NewJob("contract:permanent").Retry(5))
 	if !queue.IsPermanent(err) || !errors.Is(err, cause) {
 		t.Fatalf("dispatch error = %v, want permanent cause", err)
 	}

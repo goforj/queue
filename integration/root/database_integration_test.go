@@ -1791,7 +1791,7 @@ func runDatabaseUniqueKeyTransitionIntegration(t *testing.T, cfg queue.DatabaseC
 		canonicalKey := queue.DriverUniqueKey(job, "default")
 		insertLock(legacyKey, time.Now().Add(time.Hour).UnixMilli())
 
-		if err := producer.Dispatch(job); !errors.Is(err, queue.ErrDuplicate) {
+		if err := producer.Dispatch(context.Background(), job); !errors.Is(err, queue.ErrDuplicate) {
 			t.Fatalf("dispatch with outstanding legacy lock = %v, want ErrDuplicate", err)
 		}
 		if lockCount(canonicalKey) != 0 || jobCount(job.Type) != 0 {
@@ -1808,7 +1808,7 @@ func runDatabaseUniqueKeyTransitionIntegration(t *testing.T, cfg queue.DatabaseC
 		canonicalKey := queue.DriverUniqueKey(job, "default")
 		insertLock(legacyKey, 0)
 
-		if err := producer.Dispatch(job); err != nil {
+		if err := producer.Dispatch(context.Background(), job); err != nil {
 			t.Fatalf("dispatch with expired legacy lock: %v", err)
 		}
 		if lockCount(legacyKey) != 1 || lockCount(canonicalKey) != 1 || jobCount(job.Type) != 1 {
@@ -1833,7 +1833,7 @@ func runDatabaseUniqueKeyTransitionIntegration(t *testing.T, cfg queue.DatabaseC
 		canonicalKey := queue.DriverUniqueKey(job, "default")
 		insertLock(canonicalKey, time.Now().Add(time.Hour).UnixMilli())
 
-		if err := producer.Dispatch(job); !errors.Is(err, queue.ErrDuplicate) {
+		if err := producer.Dispatch(context.Background(), job); !errors.Is(err, queue.ErrDuplicate) {
 			t.Fatalf("dispatch with outstanding canonical lock = %v, want ErrDuplicate", err)
 		}
 		if lockCount(legacyKey) != 0 || jobCount(job.Type) != 0 {
@@ -1869,7 +1869,7 @@ func runDatabaseUniqueKeyTransitionIntegration(t *testing.T, cfg queue.DatabaseC
 			}()
 			go func() {
 				<-start
-				results <- producer.WithContext(ctx).Dispatch(job)
+				results <- producer.Dispatch(ctx, job)
 			}()
 			close(start)
 
@@ -1973,10 +1973,10 @@ func runDatabaseManagedSchemaIntegration(t *testing.T, name string, cfg queue.Da
 		Payload([]byte(`{"managed":true}`)).
 		OnQueue(queueName).
 		UniqueFor(time.Minute)
-	if _, err := runtime.Dispatch(job); err != nil {
+	if _, err := runtime.Dispatch(context.Background(), job); err != nil {
 		t.Fatalf("dispatch through %s managed schema: %v", name, err)
 	}
-	if _, err := runtime.Dispatch(job); !errors.Is(err, queue.ErrDuplicate) {
+	if _, err := runtime.Dispatch(context.Background(), job); !errors.Is(err, queue.ErrDuplicate) {
 		t.Fatalf("duplicate dispatch through %s managed schema = %v, want ErrDuplicate", name, err)
 	}
 	select {
@@ -2063,7 +2063,7 @@ func runSQLiteStaleProcessingFence(t *testing.T, staleResult error) {
 		t.Fatalf("open fenced settlement database: %v", err)
 	}
 	defer db.Close()
-	if err := firstRuntime.Dispatch(queue.NewJob(jobType).OnQueue("default")); err != nil {
+	if err := firstRuntime.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue("default")); err != nil {
 		t.Fatalf("dispatch fenced settlement job: %v", err)
 	}
 	select {
@@ -2137,7 +2137,7 @@ func runDatabaseIntegrationSuite(t *testing.T, name string, cfg queue.DatabaseCo
 			t.Fatalf("start failed: %v", err)
 		}
 		resetQueueTables(t, cfg)
-		if err := d.Dispatch(queue.NewJob("job:db:basic").Payload([]byte("hello")).OnQueue("default")); err != nil {
+		if err := d.Dispatch(context.Background(), queue.NewJob("job:db:basic").Payload([]byte("hello")).OnQueue("default")); err != nil {
 			t.Fatalf("dispatch failed: %v", err)
 		}
 		select {
@@ -2161,7 +2161,7 @@ func runDatabaseIntegrationSuite(t *testing.T, name string, cfg queue.DatabaseCo
 		resetQueueTables(t, cfg)
 		start := time.Now()
 		delay := 300 * time.Millisecond
-		if err := d.Dispatch(queue.NewJob("job:db:delay").OnQueue("default").Delay(delay)); err != nil {
+		if err := d.Dispatch(context.Background(), queue.NewJob("job:db:delay").OnQueue("default").Delay(delay)); err != nil {
 			t.Fatalf("dispatch failed: %v", err)
 		}
 		select {
@@ -2184,11 +2184,11 @@ func runDatabaseIntegrationSuite(t *testing.T, name string, cfg queue.DatabaseCo
 		resetQueueTables(t, cfg)
 		jobType := "job:db:unique"
 		payload := []byte("same")
-		err := d.Dispatch(queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond))
+		err := d.Dispatch(context.Background(), queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500*time.Millisecond))
 		if err != nil {
 			t.Fatalf("first dispatch failed: %v", err)
 		}
-		err = d.Dispatch(queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500 * time.Millisecond))
+		err = d.Dispatch(context.Background(), queue.NewJob(jobType).Payload(payload).OnQueue("default").UniqueFor(500*time.Millisecond))
 		if !errors.Is(err, queue.ErrDuplicate) {
 			t.Fatalf("expected ErrDuplicate, got %v", err)
 		}
@@ -2217,7 +2217,7 @@ func runDatabaseIntegrationSuite(t *testing.T, name string, cfg queue.DatabaseCo
 			go func(runtime QueueRuntime) {
 				defer dispatches.Done()
 				<-start
-				results <- runtime.Dispatch(
+				results <- runtime.Dispatch(context.Background(),
 					queue.NewJob("job:db:unique:concurrent").
 						Payload([]byte("same logical work")).
 						OnQueue("default").
@@ -2261,7 +2261,7 @@ func runDatabaseIntegrationSuite(t *testing.T, name string, cfg queue.DatabaseCo
 			t.Fatalf("start failed: %v", err)
 		}
 		resetQueueTables(t, cfg)
-		if err := d.Dispatch(queue.NewJob("job:db:retry").OnQueue("default").Retry(2).Backoff(50 * time.Millisecond)); err != nil {
+		if err := d.Dispatch(context.Background(), queue.NewJob("job:db:retry").OnQueue("default").Retry(2).Backoff(50*time.Millisecond)); err != nil {
 			t.Fatalf("dispatch failed: %v", err)
 		}
 		select {
@@ -2403,7 +2403,7 @@ func TestDatabaseIntegration_SQLite(t *testing.T) {
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("start same managed runtime after external provisioning: %v", err)
 		}
-		if _, err := runtime.Dispatch(queue.NewJob("job:db:managed-schema-retry").OnQueue("default")); err != nil {
+		if _, err := runtime.Dispatch(context.Background(), queue.NewJob("job:db:managed-schema-retry").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch after external schema provisioning: %v", err)
 		}
 		select {
@@ -2462,7 +2462,7 @@ func TestDatabaseIntegration_SQLite(t *testing.T) {
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("retry start after canceled migration: %v", err)
 		}
-		if err := runtime.Dispatch(queue.NewJob("job:db:start-retry").OnQueue("default")); err != nil {
+		if err := runtime.Dispatch(context.Background(), queue.NewJob("job:db:start-retry").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch after retried start: %v", err)
 		}
 		select {
@@ -2523,7 +2523,7 @@ func TestDatabaseIntegration_SQLite(t *testing.T) {
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("retry start after migration lock: %v", err)
 		}
-		if err := runtime.Dispatch(queue.NewJob("job:db:start-lock").OnQueue("default")); err != nil {
+		if err := runtime.Dispatch(context.Background(), queue.NewJob("job:db:start-lock").OnQueue("default")); err != nil {
 			t.Fatalf("dispatch after migration retry: %v", err)
 		}
 		select {
@@ -2558,13 +2558,13 @@ END`
 			t.Fatalf("create rollback trigger: %v", err)
 		}
 		job := queue.NewJob("job:db:unique:rollback").OnQueue("default").UniqueFor(time.Minute)
-		if err := runtime.Dispatch(job); err == nil || errors.Is(err, queue.ErrDuplicate) {
+		if err := runtime.Dispatch(context.Background(), job); err == nil || errors.Is(err, queue.ErrDuplicate) {
 			t.Fatalf("forced queue insert error = %v, want storage rejection", err)
 		}
 		if _, err := db.Exec(`DROP TRIGGER reject_unique_queue_insert`); err != nil {
 			t.Fatalf("drop rollback trigger: %v", err)
 		}
-		if err := runtime.Dispatch(job); err != nil {
+		if err := runtime.Dispatch(context.Background(), job); err != nil {
 			t.Fatalf("dispatch after rolled-back claim failed: %v", err)
 		}
 	})
@@ -2665,7 +2665,7 @@ END`
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("start settlement runtime: %v", err)
 		}
-		if err := runtime.Dispatch(queue.NewJob(jobType).OnQueue("default")); err != nil {
+		if err := runtime.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue("default")); err != nil {
 			t.Fatalf("dispatch settlement job: %v", err)
 		}
 		select {
@@ -2748,7 +2748,7 @@ END`
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("start recovery proof collision runtime: %v", err)
 		}
-		if _, err := runtime.Dispatch(queue.NewJob(jobType).OnQueue(queueName).Retry(1)); err != nil {
+		if _, err := runtime.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue(queueName).Retry(1)); err != nil {
 			t.Fatalf("dispatch recovery proof collision job: %v", err)
 		}
 		select {
@@ -2794,7 +2794,7 @@ END`
 		if err := runtime.StartWorkers(context.Background()); err != nil {
 			t.Fatalf("start missing-handler runtime: %v", err)
 		}
-		if err := runtime.Dispatch(queue.NewJob(jobType).OnQueue("default")); err != nil {
+		if err := runtime.Dispatch(context.Background(), queue.NewJob(jobType).OnQueue("default")); err != nil {
 			t.Fatalf("dispatch missing-handler job: %v", err)
 		}
 		select {

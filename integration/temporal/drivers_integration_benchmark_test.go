@@ -43,13 +43,13 @@ func BenchmarkDriverDispatch_Integration(b *testing.B) {
 			ID   int    `json:"id"`
 			Kind string `json:"kind"`
 		}{ID: 1, Kind: name}).OnQueue(name).Retry(2).Delay(0).Timeout(5 * time.Second)
-		if _, err := q.WithContext(b.Context()).Dispatch(job); err != nil {
+		if _, err := q.Dispatch(b.Context(), job); err != nil {
 			b.Fatalf("warmup dispatch failed: %v", err)
 		}
 		b.ReportAllocs()
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			if _, err := q.WithContext(b.Context()).Dispatch(job); err != nil {
+			if _, err := q.Dispatch(b.Context(), job); err != nil {
 				b.Fatalf("dispatch failed: %v", err)
 			}
 		}

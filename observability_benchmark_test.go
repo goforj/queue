@@ -54,7 +54,7 @@ func BenchmarkEnqueueSync_NoObserver(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if err := q.Dispatch(job); err != nil {
+		if err := q.Dispatch(context.Background(), job); err != nil {
 			b.Fatalf("dispatch failed: %v", err)
 		}
 	}
@@ -76,7 +76,7 @@ func BenchmarkEnqueueSync_WithObserver(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if err := q.Dispatch(job); err != nil {
+		if err := q.Dispatch(context.Background(), job); err != nil {
 			b.Fatalf("dispatch failed: %v", err)
 		}
 	}

@@ -211,7 +211,7 @@ func (d *localQueue) Ready(ctx context.Context) error {
 //		Payload(EmailPayload{ID: 1}).
 //		OnQueue("default").
 //		Delay(10 * time.Millisecond)
-//	_, _ = q.Dispatch(job)
+//	_, _ = q.Dispatch(context.Background(), job)
 func (d *localQueue) Dispatch(ctx context.Context, job Job) error {
 	ctx, acceptance := ensureDispatchAcceptance(ctx)
 	if d.shuttingDown.Load() && !d.continuation.Owns(ctx) {

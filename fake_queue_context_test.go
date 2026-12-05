@@ -9,7 +9,7 @@ import (
 // TestFakeQueueDispatchNormalizesNilContext verifies internal runtime adapters may dispatch without pre-normalizing context.
 func TestFakeQueueDispatchNormalizesNilContext(t *testing.T) {
 	fake := NewFake()
-	if err := fake.dispatch(nil, NewJob("emails:send")); err != nil {
+	if err := fake.Dispatch(nil, NewJob("emails:send")); err != nil {
 		t.Fatalf("dispatch with nil context: %v", err)
 	}
 	fake.AssertDispatched(t, "emails:send")
@@ -28,13 +28,5 @@ func TestFakeQueueReadinessReflectsContext(t *testing.T) {
 	cancel()
 	if err := fake.Ready(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Ready(canceled) = %v, want %v", err, context.Canceled)
-	}
-}
-
-// TestFakeQueueNilHandleWithContextPreservesNil verifies derived handles do not turn an absent fake into a usable runtime.
-func TestFakeQueueNilHandleWithContextPreservesNil(t *testing.T) {
-	var fake *FakeQueue
-	if got := fake.WithContext(context.Background()); got != nil {
-		t.Fatalf("nil fake WithContext returned %T, want nil", got)
 	}
 }

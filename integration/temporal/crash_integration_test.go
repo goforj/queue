@@ -88,7 +88,7 @@ func TestTemporalDriverWorkerProcess(t *testing.T) {
 				id, err = queue.Continue(q.Chain(queue.NewJob("business"))).OnCompletion(queue.NewJob("effect").Retry(1).Timeout(2 * time.Second)).Dispatch(t.Context())
 			} else {
 				var result queue.DispatchResult
-				result, err = q.Dispatch(queue.NewJob("effect").Retry(1).Timeout(2 * time.Second))
+				result, err = q.Dispatch(context.Background(), queue.NewJob("effect").Retry(1).Timeout(2*time.Second))
 				id = result.DispatchID
 			}
 			if err != nil {

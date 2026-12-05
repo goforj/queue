@@ -11,8 +11,7 @@ import (
 
 type Runtime interface {
 	Driver() queue.Driver
-	WithContext(ctx context.Context) Runtime
-	Dispatch(job any) error
+	Dispatch(ctx context.Context, job any) error
 	Register(jobType string, handler queue.Handler)
 	StartWorkers(ctx context.Context) error
 	Shutdown(ctx context.Context) error
@@ -45,7 +44,7 @@ func WithWorkers(r Runtime, count int) Runtime {
 
 type runtimeCore interface {
 	Driver() queue.Driver
-	Dispatch(job any) error
+	Dispatch(ctx context.Context, job any) error
 	Register(jobType string, handler queue.Handler)
 	StartWorkers(ctx context.Context) error
 	Shutdown(ctx context.Context) error
@@ -72,28 +71,8 @@ func (r *runtimeAdapter) Driver() queue.Driver {
 	return r.raw.Driver()
 }
 
-func (r *runtimeAdapter) WithContext(ctx context.Context) Runtime {
-	m := reflect.ValueOf(r.raw).MethodByName("WithContext")
-	if !m.IsValid() {
-		return r
-	}
-	arg := reflect.Zero(m.Type().In(0))
-	if ctx != nil {
-		arg = reflect.ValueOf(ctx)
-	}
-	out := m.Call([]reflect.Value{arg})
-	if len(out) != 1 {
-		return r
-	}
-	wrapped := wrapRuntime(out[0].Interface())
-	if wrapped == nil {
-		return r
-	}
-	return wrapped
-}
-
-func (r *runtimeAdapter) Dispatch(job any) error {
-	return r.raw.Dispatch(job)
+func (r *runtimeAdapter) Dispatch(ctx context.Context, job any) error {
+	return r.raw.Dispatch(ctx, job)
 }
 
 func (r *runtimeAdapter) Register(jobType string, handler queue.Handler) {

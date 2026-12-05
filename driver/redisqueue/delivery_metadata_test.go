@@ -164,7 +164,7 @@ func TestRedisDriverMetadataReachesMessageHandler(t *testing.T) {
 		}
 	})
 
-	result, err := q.Dispatch(queue.NewJob("reports:message").Payload([]byte(`{"report_id":23}`)).OnQueue("critical"))
+	result, err := q.Dispatch(context.Background(), queue.NewJob("reports:message").Payload([]byte(`{"report_id":23}`)).OnQueue("critical"))
 	if err != nil {
 		t.Fatalf("dispatch message: %v", err)
 	}

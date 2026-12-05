@@ -302,7 +302,7 @@ func TestIntegrationQueue_HandlerContextDecorator_AllBackends(t *testing.T) {
 				return errors.New("boom")
 			})
 
-			if _, err := q.Dispatch(NewJob(okType).OnQueue(queueName).Retry(1)); err != nil {
+			if _, err := q.Dispatch(context.Background(), NewJob(okType).OnQueue(queueName).Retry(1)); err != nil {
 				t.Fatalf("dispatch success job failed: %v", err)
 			}
 			select {
@@ -311,7 +311,7 @@ func TestIntegrationQueue_HandlerContextDecorator_AllBackends(t *testing.T) {
 				t.Fatal("timed out waiting for success job")
 			}
 
-			_, _ = q.Dispatch(NewJob(failType).OnQueue(queueName).Retry(0))
+			_, _ = q.Dispatch(context.Background(), NewJob(failType).OnQueue(queueName).Retry(0))
 			waitForContextScenario(t, 12*time.Second, func() bool {
 				return failedCalls.Load() >= 1
 			})

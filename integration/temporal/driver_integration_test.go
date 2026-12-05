@@ -83,7 +83,7 @@ func TestTemporalDriverPortableDispatch(t *testing.T) {
 	if err := q.StartWorkers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	result, err := q.WithContext(t.Context()).Dispatch(queue.NewJob("reports:build").Payload([]byte(" exact bytes \n")).Retry(1).Backoff(time.Second))
+	result, err := q.Dispatch(t.Context(), queue.NewJob("reports:build").Payload([]byte(" exact bytes \n")).Retry(1).Backoff(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -148,7 +148,7 @@ func TestDescriptorUnsupportedHasNoCoordinatorFallback(t *testing.T) {
 		t.Fatal("unsupported workflow was accepted")
 	}
 	q.Register("one", func(context.Context, queue.Message) error { return nil })
-	if _, err := q.Dispatch(queue.NewJob("one")); err != nil {
+	if _, err := q.Dispatch(context.Background(), queue.NewJob("one")); err != nil {
 		t.Fatal(err)
 	}
 	if backend.dispatches != 1 {

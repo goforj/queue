@@ -121,10 +121,10 @@ func TestIntegrationQueue_TargetQueueIsolation(t *testing.T) {
 				t.Fatalf("start billing worker failed: %v", err)
 			}
 
-			if err := appProducer.Dispatch(NewJob(jobType).Payload([]byte(`{"target":"app"}`)).OnQueue(logicalQueue)); err != nil {
+			if err := appProducer.Dispatch(context.Background(), NewJob(jobType).Payload([]byte(`{"target":"app"}`)).OnQueue(logicalQueue)); err != nil {
 				t.Fatalf("dispatch app job failed: %v", err)
 			}
-			if err := billingProducer.Dispatch(NewJob(jobType).Payload([]byte(`{"target":"billing"}`)).OnQueue(logicalQueue)); err != nil {
+			if err := billingProducer.Dispatch(context.Background(), NewJob(jobType).Payload([]byte(`{"target":"billing"}`)).OnQueue(logicalQueue)); err != nil {
 				t.Fatalf("dispatch billing job failed: %v", err)
 			}
 

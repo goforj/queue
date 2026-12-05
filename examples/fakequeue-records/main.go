@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/goforj/queue"
 )
@@ -16,7 +17,7 @@ func main() {
 
 	// Example: read records
 	fake := queue.NewFake()
-	_ = fake.Dispatch(queue.NewJob("emails:send").OnQueue("default"))
+	_ = fake.Dispatch(context.Background(), queue.NewJob("emails:send").OnQueue("default"))
 	records := fake.Records()
 	fmt.Println(len(records), records[0].Job.Type)
 	// 1 emails:send
