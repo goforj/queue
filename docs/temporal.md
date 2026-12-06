@@ -2,7 +2,7 @@
 
 Import the optional `github.com/goforj/queue/driver/temporalqueue` module. The root Queue module does not depend on the Temporal SDK. The Temporal driver uses SDK 1.45.0 and follows the repository's Go 1.27 minimum.
 
-The Temporal driver transports ordinary Queue jobs through Temporal-managed executions. Queue owns job registration, dispatch, retry options, and handler execution. Each accepted Queue job has an internal Temporal workflow execution and activity history. Those internal workflow names and inputs are driver protocol, not application workflow APIs.
+The Temporal driver transports ordinary Queue jobs through Temporal-managed executions. Queue owns job registration, dispatch, retry options, and handler execution. Each accepted Queue job has an internal Temporal workflow execution and activity history. Those workflow names and inputs belong to the driver's transport protocol.
 
 ## Construct a worker
 
@@ -63,6 +63,8 @@ By default, one Temporal task queue carries both workflow tasks and activity tas
 
 `DefaultActivityTimeout` is required and must be at least one second. A positive `Job.Timeout` overrides it. `ShutdownTimeout` is required and bounds worker shutdown. `ClientOptions` configures an owned SDK client. Use `Binding` when several Queue resources share an explicitly managed client. Close Queue resources before closing a borrowed binding.
 
+Run application workflows on workers you create and configure through the Temporal SDK or your workflow library. Give those workers their own task queues. `Client(q)` returns the Queue resource's borrowed SDK client, and `WorkerRouting(q)` reports the task queues Queue polls for job delivery.
+
 Temporal owns job timing and the direct delivery protocol. The driver rejects Queue clock overrides. Temporal namespace retention and access policy remain the operator's responsibility because accepted Queue jobs use service history while they execute.
 
 ## Job delivery behavior
@@ -73,7 +75,7 @@ The driver rejects Queue features that do not have an ordinary job transport con
 
 ## Upgrade from Queue v0.4.1
 
-Queue v0.4.1 accepted portable chains, batches, and continuation jobs. This release removes those APIs and their Temporal protocol. Follow the [v0.4.1 orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover) before upgrading. Keep the v0.4.1 workers and registrations available for its open Temporal histories until that work is terminal. New workflow orchestration belongs in an application-owned workflow engine.
+Follow the [v0.4.1 orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover) if you used chains, batches, continuations, or application workflow registrations. Move registrations from `Config.Register` to an application-owned SDK worker for new workflow executions. Keep compatible workers on the legacy task queues until their existing executions finish.
 
 ## Local service
 

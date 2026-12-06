@@ -777,8 +777,7 @@ func (d *databaseQueue) handleSettlementFailure(ctx context.Context, job *dbJob,
 	d.observeSettlementFailure(ctx, job, settlementErr)
 }
 
-// databaseSettlementContext exposes stale-processing evidence to orchestration
-// while retaining the driver's post-handler commit boundary on every delivery.
+// databaseSettlementContext carries claim identity and the post-handler commit boundary.
 func databaseSettlementContext(job *dbJob) (context.Context, *busruntime.DeliverySettlement) {
 	ctx, settlement := busruntime.WithDeliverySettlement(context.Background())
 	if job != nil {
@@ -798,7 +797,7 @@ func (d *databaseQueue) runHandlerWithDispatchPermit(ctx context.Context, handle
 	return handler(handlerCtx, job)
 }
 
-// databaseDeliveryJob restores persisted physical attempt metadata before the root orchestration adapter runs.
+// databaseDeliveryJob restores persisted metadata before handler execution.
 func databaseDeliveryJob(job *dbJob) queue.Job {
 	delivery := queuecore.DriverWithAttempt(
 		queue.NewJob(job.jobType).

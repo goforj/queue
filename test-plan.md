@@ -1,6 +1,6 @@
 # Test Plan (Guarantee-First, V1 Readiness)
 
-This plan is intentionally not coverage-first. For a queue/workflow library, trust comes from proving behavioral guarantees across drivers under normal load, contention, and failure.
+This plan tracks Queue's behavior across drivers under normal load, contention, and failure.
 
 Coverage remains a useful regression signal, but it is secondary to cross-driver scenario validation.
 
@@ -19,7 +19,6 @@ Before `v1.0.0`, users should be able to rely on:
 - Clear delivery and retry semantics (including duplicate-delivery expectations)
 - Documented ordering guarantees (and non-guarantees) per driver
 - Safe worker lifecycle behavior (`StartWorkers`, `Shutdown`) under repeated calls and races
-- Predictable workflow behavior (chain/batch state transitions, callbacks, terminal states)
 - Capability-consistent behavior for pause/stats/observability
 - Recovery behavior across restart/outage scenarios where supported
 
@@ -30,13 +29,12 @@ Before `v1.0.0`, users should be able to rely on:
 Primary command:
 
 ```bash
-GOCACHE=/tmp/queue-gocache go test ./...
+go test ./...
 ```
 
 What this currently gives us:
 
 - Core queue API behavior in the root module
-- workflow runtime/store semantics and callback idempotency tests
 - Fake queue behavior used by application tests
 - Internal bridge regressions (`internal/driverbridge`)
 - API-level behavior and option handling
@@ -65,16 +63,15 @@ What this gives us:
 Primary command:
 
 ```bash
-INTEGRATION_BACKEND=all GOCACHE=/tmp/queue-gocache go test -tags=integration ./integration/... -count=1
+INTEGRATION_BACKEND=all go -C integration test -tags=integration ./... -count=1
 ```
 
 Current integration coverage is already strong and includes:
 
 - shared queue-runtime scenarios in `integration/all/integration_scenarios_test.go`
-- queue/workflow API integration in `integration/all/runtime_integration_test.go`
-- canonical root workflow integration in `integration/root/workflow_contract_integration_test.go`
+- public job registration, dispatch, and retry in `integration/all/runtime_integration_test.go`
 - observability integration in `integration/root/observability_integration_test.go`
-- SQL callback and dispatch-failure reliability tests in `workflow_reliability_integration_test.go` (executed by unit coverage with the root `integration` tag)
+- SQL claim fencing and recovery in `integration/root/database_integration_test.go`
 
 Related documentation and CI checks:
 
@@ -92,23 +89,23 @@ INTEGRATION_BACKEND=redis scripts/coverage-codecov.sh integration
 
 Current role:
 
-- unit mode runs the root module and every buildable nested module independently with `GOWORK=off`; it also executes and verifies every root integration-tagged workflow reliability contract, while the tooling-only `docs` module is inventory-checked but has no package to cover
+- unit mode runs the root module and every buildable nested module independently with `GOWORK=off`
 - integration mode runs the tagged tests from the actual `integration` module and instruments repository root, integration, and driver packages
-- CI runs one integration coverage command in each existing backend matrix leg, then fans the unit profile and all ten backend profiles into one guarded Codecov upload
+- CI runs one integration coverage command in each existing backend matrix leg, then fans the unit profile and every backend profile into one guarded Codecov upload
 - emitted atomic text profiles use module-qualified source paths and collapse duplicate source ranges produced by broad `-coverpkg` runs
-- the collector rejects a root tagged run unless every named workflow reliability contract executes; the fan-in guard requires every expected unit/backend artifact, all buildable module records, and covered representative root, driver, and integration-module source before upload
+- the fan-in guard requires every expected unit/backend artifact, all buildable module records, and covered representative root, driver, and integration-module source before upload
 - Codecov upload errors fail CI; project and patch status checks compare to the base at the repository's established 1% threshold
 - tracks broad regressions
 - not used as a substitute for guarantee validation
 
-## 5. Docs/examples validation
+## 4. Docs/examples validation
 
 Commands used during API changes:
 
 ```bash
-GOCACHE=/tmp/queue-gocache go run ./docs/readme/main.go
-GOCACHE=/tmp/queue-gocache go run ./docs/examplegen/main.go
-cd examples && GOCACHE=/tmp/queue-gocache go test ./... -run '^TestExamplesBuild$' -count=1
+go run ./docs/readme/main.go
+go run ./docs/examplegen/main.go
+cd examples && go test ./... -run '^TestExamplesBuild$' -count=1
 ```
 
 What this gives us:
@@ -116,9 +113,7 @@ What this gives us:
 - generated docs/examples remain in sync
 - example code compiles
 
-Gap still open:
-
-- manual README snippets are not automatically compile-checked
+Run `./scripts/check-readme-snippets.sh` to compile the curated manual snippets.
 
 ## Behavioral Guarantee Areas (V1)
 
@@ -224,7 +219,6 @@ Per driver, explicitly state one of:
 
 ### V1 guarantees to document and enforce
 
-- `Dispatch(job)` uses default background context behavior
 - `Dispatch(ctx, job)` obeys cancellation/deadline for enqueue operation
 - Context cancellation should not enqueue the job if cancellation occurs before acceptance (within documented backend tolerance)
 
@@ -239,35 +233,7 @@ Per driver, explicitly state one of:
 - Deadline exceeded error shape consistency (or documented backend-specific error wrapping)
 - Queue-level defaults vs per-call context interaction (if queue-level timeouts/controls are configurable)
 
-## F. Workflow Semantics (Chain/Batch/Callbacks)
-
-This is a trust-critical area. Users will assume high-level workflow helpers encode strong invariants.
-
-### V1 guarantees to document and enforce
-
-- Chain steps advance only after prior step success
-- Chain failure triggers catch/finally exactly once per workflow (under documented duplicate-delivery assumptions)
-- Batch terminal state reflects child outcomes correctly
-- Batch `then`/`catch`/`finally` callbacks run according to documented rules and are duplicate-safe
-- Workflow state lookup/prune behavior is consistent and documented
-
-### Covered today (good)
-
-- root workflow tests cover chain/batch lifecycle and callback de-duplication
-- SQL store contract tests cover callback marker/idempotency behavior
-- integration root-queue tests cover chain/batch end-to-end scenarios
-- SQL runtime callback duplicate suppression integration tests exist
-
-### Gaps to add
-
-- Fault-injected workflow callback delivery duplication across more backends (where callback path traverses queue runtime)
-- Callback failure retry semantics (if callbacks retry / fail terminally, document and test)
-- Workflow + queue outage interactions
-  - enqueue succeeds for workflow record but queue dispatch fails (and recovery semantics)
-- Multi-worker concurrent workflow progression stress
-  - ensure no double-advance / double-terminal transitions
-
-## G. Observability and Capability Contracts
+## F. Observability and Capability Contracts
 
 ### V1 guarantees to document and enforce
 
@@ -285,10 +251,10 @@ This is a trust-critical area. Users will assume high-level workflow helpers enc
 
 - Event ordering/sequence assertions for critical flows (dispatch -> start -> retry/fail -> success/archive)
   - allow tolerance where async delivery makes exact global ordering impossible
-- Error-path observability assertions (broker fault, dispatch cancellation, callback failure)
+- Error-path observability assertions for broker faults and dispatch cancellation
 - “no false support claims” checks across wrappers/adapters (this regressed once; keep pressure on it)
 
-## H. Backpressure, Capacity, and Large Payload Behavior
+## G. Backpressure, Capacity, and Large Payload Behavior
 
 ### V1 guarantees to document and enforce
 
@@ -307,7 +273,7 @@ This is a trust-critical area. Users will assume high-level workflow helpers enc
 - Recovery after saturation (normal traffic resumes cleanly)
 - Queue depth / latency threshold assertions (range-based, backend-tolerant)
 
-## I. Configuration and Validation Robustness
+## H. Configuration and Validation Robustness
 
 ### Covered today (good)
 
@@ -320,22 +286,19 @@ This is a trust-critical area. Users will assume high-level workflow helpers enc
 - Fuzz/property tests for payload decoding and queue-name normalization
 - Config defaults invariants (documented defaults should be test-locked)
 
-## J. Public Fake Semantics
+## I. Public Fake Semantics
 
 ### Guarantees enforced today
 
-- `queue.NewFake` is the only fake state owner for direct and workflow assertions.
+- `queue.NewFake` records dispatched jobs for assertions.
 - Direct dispatch uses the same typed-value conversion and `Job` validation as production runtimes.
-- Chain and batch builders use the production workflow engine, record only from `Dispatch`, retain queue/name/failure policy, and expose isolated canonical records plus lookup state.
-- Closure callbacks remain fluent compatibility inputs but are not retained in fake runtime state or executed by the recording fake.
-- Invalid, abandoned, and canceled builders cannot satisfy workflow assertions.
-- Direct, chain, batch, lookup, assertion, Prune, and Reset access is safe across concurrent handles and covered under the race detector.
-- Reset clears direct records, workflow records, and workflow-store state for every shared view.
+- Dispatch, lookup, assertions, and reset support concurrent calls.
+- Reset clears the recorded jobs.
 
 ### Compatibility coverage
 
 - `queue.NewFake() *queue.FakeQueue` is the supported fake constructor and API.
-- Root fake builders snapshot `queue.Job` values after `Payload` has encoded their bytes; the legacy migration guide documents the former dispatch-time encoding boundary.
+- The fake records `queue.Job` values after `Payload` has encoded their bytes. See the [legacy migration guide](docs/legacy-api-migration.md#jobs-and-payload-encoding) for the former dispatch-time encoding boundary.
 
 ## Test Types We Should Add or Expand (Prioritized)
 
@@ -418,35 +381,7 @@ Why:
 
 - “Runs too early” is a correctness bug; “runs a bit late” is usually capacity/timing
 
-## 4. Workflow fault and duplicate callback integration expansion
-
-- [x] Expand workflow integration coverage for callback duplication/failure/recovery semantics
-- Location:
-  - `integration/all/runtime_integration_test.go`
-  - `integration/root/workflow_contract_integration_test.go`
-  - `workflow_reliability_integration_test.go`
-  - workflow docs (`README.md` / workflow docs if applicable)
-- Acceptance:
-  - callback duplicate delivery is tested under at least one fault/recovery path
-  - callback failure behavior (retry/terminal/catch/finally semantics) is explicitly asserted and documented
-  - workflow state remains consistent after partial dispatch failures (workflow record + queue enqueue mismatch paths)
-  - no double-advance / double-terminal transition under concurrent processing in covered scenarios
-- Notes:
-  - this is a trust-critical P0 item, not optional polish
-  - Progress: cross-backend callback failure semantics (catch/finally + terminal state) are covered in `integration/root/workflow_contract_integration_test.go`; root Queue and SQL store integration covers chain + batch duplicate callback suppression, callback replay after callback-dispatch fault (chain final callback), and chain/batch dispatch failure state consistency (including batch partial-dispatch-failure-after-progress) in `workflow_reliability_integration_test.go`. Shared public and real-dialect workflow-store contracts prove concurrent duplicate chain advancement, first-writer outcome categories, suppression of contradictory logical facts, and simultaneous batch aggregation without lost state across memory, SQLite, MySQL, and PostgreSQL. Focused private built-in contracts distinguish response-local `claimedNow` from immutable transition receipts and validate receipt identity on memory and SQLite. `TestTransitionReceiptUnknownVersionsFailClosed` and `TestUnknownTransitionReceiptVersionsBlockRecoveredApplicationExecution` prove unsupported `receipt_version` or observer `event_schema_version` values produce an uncommitted outcome without acknowledgement, application execution, state-commit signaling, or facts; the event schema is independent from the workflow-envelope protocol. `TestDeliveryApplicationStateCommittedSignal`, `TestDatabasePendingRecoveryTokenPreservesPendingRecovery`, and `TestChainPostTransitionFailureMarksCurrentGenerationForRecovery` prove that a receipt-owning generation supersedes inherited provenance when later infrastructure requests same-attempt redelivery. `TestChainSuccessorRejectionRecoversWithoutPredecessorReplay` proves active exact-receipt recovery re-dispatches the immediate successor after definite rejection. `TestChainRecoveryWithoutExactReceiptOwnershipPreservesOnlyLiveContinuation` covers receipt absence, a decorated no-capability store, and supported receipts with different or legacy generation provenance: only the live immediate successor is dispatched, predecessor handlers/facts/callbacks remain suppressed, progressed or terminal state is a no-op, and rejection remains uncommitted for retry. `TestChainSuccessRecoveryRejectsInvalidReceiptShapeBeforeLiveness` proves cancellation/completion corruption fails uncommitted before dispatch or effects. These paths retain the documented at-least-once duplicate ambiguity. The SQLite recovery group plus `mysql_workflow_receipt_recovery` and `postgres_workflow_receipt_recovery` prove supported receipts suppress handler replay and exact recovered-generation ownership gates reconstructed success facts. `TestChainCommittedFailureRecoveryPreservesOneApplicationOccurrence`, its invalid/legacy companions, the first-cause store contract, and the receipt rollback test prove failed-chain receipts return authoritative permanent state across generation variants without repeated handlers, callbacks, or facts. `sqlite_failed_chain_recovery_archives_without_reexecution` extends that proof through repeated real archive failure and best-effort lineage restoration to a final `dead` row with the persisted cause. SQLite also covers completed predecessors, aggregate non-inference, later-attempt ownership, two-member completion ownership, and failed-batch generic permanent archive. Driver tests cover the lineage repair's fence, delay, malformed token, stale owner, and inapplicable branches. `mysql_concurrent_batch_receipt_owner` and `postgres_concurrent_batch_receipt_owner` race twelve fail-fast members through separate workers and prove one aggregate-owner receipt and one failed/cancelled terminal fact pair. `TestWorkflowStoreIntegration_MySQLAutoMigratesMissingReceiptAtLegacyWidths` is the real upgrade gate: it drops only the receipt table beside 512-byte legacy state, proves ordinary startup derives 512-byte receipt identities without altering existing tables, and exercises chain, batch, callback, and receipt keys above fresh defaults. The managed-width fixture separately covers a complete pre-existing wider schema. Still open: managed-schema migration/rollback and real cross-dialect pruning/physical-commit-readback coverage, remaining custom/decorated/raw-store fallback contracts, cross-driver provenance, durable callback/continuation intents, exact successor-enqueue ownership, and a settlement outbox for the no-surviving-row window.
-  - Final receipt regression gate: `TestRecoveredTransitionReceiptLogicalValidationSeparatesPhysicalOwnership`, `TestChainSuccessRecoveryAllowsDifferentPhysicalDeliveryIdentity`, `TestChainFailureRecoveryAllowsDifferentPhysicalDeliveryIdentity`, and `TestBatchRecoverySettlesNonFactOwnersWithoutFacts` prove a complete persisted owner must retain a nonnegative attempt while a logical duplicate's current attempt may differ or be negative. Chain physical `JobID` may differ; batch `JobID` remains the logical member key. Logical nonowners do not execute handlers, callbacks, or facts; chain success preserves only the live immediate successor, chain failure returns the persisted permanent cause, batch success settles silently, and batch failure returns a generic permanent cause. Exact recovered generation, current attempt, and physical `JobID` remain mandatory for fact reconstruction. `TestSQLStoreBatchAggregateOwnershipMismatchFailsClosed`, `TestSQLStoreBatchAggregateIncarnationMismatchFailsClosed`, and `TestBatchRecoveryRejectsInvalidAggregateReceiptShape` cover missing completion/member, stale incarnation, success-owned cancellation, owner/outcome mismatch, and aggregate/live-state disagreement; every branch is uncommitted and produces no partial effects.
-
-Extend workflow integration scenarios to cover:
-
-- callback duplicate delivery under queue/runtime faults
-- callback failure and retry/terminal semantics
-- workflow state consistency after dispatch partial failures
-
-Why:
-
-- Workflow helpers amplify queue semantics; trust here matters more than raw queue enqueue tests
-
-## 5. Race detector in CI (required)
+## 4. Race detector in CI (required)
 
 - [x] Add race detection to CI release gate
 - Location:
@@ -463,7 +398,7 @@ Why:
 At least:
 
 ```bash
-GOCACHE=/tmp/queue-gocache go test -race ./...
+go test -race ./...
 ```
 
 If too slow:
@@ -471,7 +406,7 @@ If too slow:
 - required subset in PR CI
 - full repo race in nightly
 
-## 6. README manual snippet verifier
+## 5. README manual snippet verifier
 
 - [x] Add automated compile-checking for selected manual `README.md` Go snippets
 - Location:
@@ -492,7 +427,7 @@ Why:
 
 ## P1 (Strongly recommended pre-v1 or immediately after v1)
 
-## 7. Adversarial failure injection suite (“chaos-lite”)
+## 6. Adversarial failure injection suite (“chaos-lite”)
 
 - [x] Expand scheduled adversarial integration scenarios for backend flaps and worker churn
 - Location:
@@ -518,7 +453,7 @@ Why:
 
 - Real production incidents happen in these edges, not in happy paths
 
-## 8. Repeat-run / soak on timing-sensitive scenarios
+## 7. Repeat-run / soak on timing-sensitive scenarios
 
 - [x] Add repeated-run soak gate for timing/concurrency-sensitive scenarios with flake tracking
 - Location:
@@ -543,28 +478,25 @@ Run critical scenarios repeatedly (nightly/RC gate):
 
 Track flake rates by backend/scenario.
 
-## 9. Error contract tests
+## 8. Error contract tests
 
 - [x] Add explicit error contract tests for user-facing error classes
 - Location:
   - root tests (`*_test.go`)
   - `integration/all` for backend/dispatch errors
-  - `integration/root` and root integration-tagged reliability tests for workflow/state errors
 - Acceptance:
   - invalid config errors are asserted (not just non-nil)
   - unsupported capability operations have stable/documented error behavior
   - dispatch context cancellation/deadline errors are asserted by class/message contract
-  - workflow not-found / invalid-state errors are covered
 - Notes:
   - avoid overfitting exact wrapped error strings unless intentionally part of API
-  - Implemented across root + integration suites: root-level `error_contract_test.go` covers high-level `Queue.Dispatch(ctx, job)` cancellation/deadline classes (deterministic saturation), unsupported capability errors for `Queue.Pause`, `Queue.Resume`, `Queue.Stats`, `ErrWorkflowNotFound` wrappers for `FindChain`/`FindBatch`, constructor guidance errors (unsupported/moved drivers), runtime dispatch input validation (`nil` job / uninferable job type), high-level dispatch validation (`nil` receiver / invalid job), and workflow builder invalid-state errors; shared integration scenarios validate backend dispatch context cancellation classes (`scenario_dispatch_context_cancellation`), and root/integration-root contract suites assert stable error-shape semantics for missing job type / missing handler and unsupported `Snapshot(...)` fallback behavior
+  - Root tests cover dispatch cancellation and deadlines, unsupported capabilities, constructor errors, and invalid jobs. Shared integration scenarios check cancellation across drivers.
 
 Add assertions for user-visible errors:
 
 - invalid config
 - unsupported capability operations
 - context deadline/cancel during dispatch
-- workflow not found / invalid state transitions
 
 Why:
 
@@ -572,12 +504,11 @@ Why:
 
 ## P2 (Post-v1 hardening)
 
-## 10. Fuzz/property suites
+## 9. Fuzz/property suites
 
 - [x] Add fuzz/property tests for decoding, naming, and option-validation boundaries
 - Location:
   - root package tests (`Fuzz...`)
-  - internal workflow package where parsing/validation applies
 - Acceptance:
   - at least one fuzz target for payload binding/decoding
   - at least one fuzz/property target for queue-name normalization/validation
@@ -592,7 +523,7 @@ Targets:
 - queue naming normalization/validation
 - option parsing and combination validation
 
-## 11. Performance regression guardrails
+## 10. Performance regression guardrails
 
 - [x] Define and automate lightweight performance smoke thresholds
 - Location:
@@ -612,7 +543,7 @@ Add smoke thresholds (not optimization benchmarks):
 - worker lifecycle latency sanity
 - no catastrophic regressions between releases
 
-## 12. Versioned compatibility matrix automation
+## 11. Versioned compatibility matrix automation
 
 - [x] Make tested backend versions explicit per release
 - Location:
@@ -632,16 +563,16 @@ Track/test supported backend versions per release so users know what combination
 
 Minimum gate for a v1 release candidate:
 
-1. `GOCACHE=/tmp/queue-gocache go test ./...`
-2. `GOCACHE=/tmp/queue-gocache ./scripts/test-all-modules.sh`
-3. `GOCACHE=/tmp/queue-gocache FULL=1 ./scripts/test-all-modules.sh` (or equivalent split full runs)
+1. `go test ./...`
+2. `./scripts/test-all-modules.sh`
+3. `FULL=1 ./scripts/test-all-modules.sh` (or equivalent split full runs)
 4. `scripts/coverage-codecov.sh unit`
 5. `INTEGRATION_BACKEND=all scripts/coverage-codecov.sh integration` (runs the full integration suite with coverage; CI parallelizes this by backend)
-6. `GOCACHE=/tmp/queue-gocache go run ./docs/readme/main.go`
-7. `GOCACHE=/tmp/queue-gocache go run ./docs/examplegen/main.go`
-8. `cd examples && GOCACHE=/tmp/queue-gocache go test ./... -run '^TestExamplesBuild$' -count=1`
+6. `go run ./docs/readme/main.go`
+7. `go run ./docs/examplegen/main.go`
+8. `cd examples && go test ./... -run '^TestExamplesBuild$' -count=1`
 9. `.github/scripts/check_integration_scenarios_contract.sh`
-10. `GOCACHE=/tmp/queue-gocache go test -race ./...` (or approved split race jobs)
+10. `go test -race ./...` (or approved split race jobs)
 11. One repeated-run integration pass (nightly or RC) on timing-sensitive scenarios with flake review
 
 ## Execution Backlog (Actionable Tracking)
@@ -653,7 +584,6 @@ Use this section for active implementation tracking. Move items from here to com
 - [x] Driver guarantee matrix linked to tests/docs
 - [x] Ordering scenarios split + docs alignment
 - [x] Retry/delay timing-window assertions
-- [x] Workflow fault + duplicate callback integration expansion
 - [x] CI race job added (required scope defined)
 - [x] README manual snippet verifier in CI
 

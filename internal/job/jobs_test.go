@@ -14,9 +14,8 @@ func (m jobsTestMiddleware) Handle(ctx context.Context, message Context, next Ne
 	return m(ctx, message, next)
 }
 
-// TestJobsRunBeforeCoordinatorExists proves shared execution needs no workflow
-// store or chain/batch/callback registration, including the legacy delivery path.
-func TestJobsRunBeforeCoordinatorExists(t *testing.T) {
+// TestJobsRunDirectAndLegacy verifies ordinary job delivery through both wire formats.
+func TestJobsRunDirectAndLegacy(t *testing.T) {
 	for _, direct := range []bool{false, true} {
 		t.Run(map[bool]string{false: "legacy", true: "direct"}[direct], func(t *testing.T) {
 			transport := newDirectTestRuntime()
@@ -38,7 +37,7 @@ func TestJobsRunBeforeCoordinatorExists(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(transport.handlers) != 1 || transport.handlers[DirectDeliveryType] == nil {
-				t.Fatalf("shared execution installed workflow routes: %v", reflect.ValueOf(transport.handlers).MapKeys())
+				t.Fatalf("constructor registered unexpected routes: %v", reflect.ValueOf(transport.handlers).MapKeys())
 			}
 			// Configuration owns its slice even if the caller reuses the input.
 			middlewares[1] = nil
@@ -80,7 +79,7 @@ func TestJobsRunBeforeCoordinatorExists(t *testing.T) {
 	}
 }
 
-// TestJobsRejectInvalidTransport preserves constructor failure without allocating a coordinator.
+// TestJobsRejectInvalidTransport checks that construction rejects an invalid delivery runtime.
 func TestJobsRejectInvalidTransport(t *testing.T) {
 	for _, transport := range []any{nil, struct{}{}} {
 		if _, err := NewJobs(transport, JobConfig{}); err == nil {

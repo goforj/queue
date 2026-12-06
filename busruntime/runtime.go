@@ -233,16 +233,16 @@ func IsUncommitted(err error) bool {
 	return errors.As(err, &target)
 }
 
-// InboundJob is the minimal job view the orchestration runtime needs from the queue layer.
+// InboundJob exposes a delivery payload to the job executor.
 type InboundJob interface {
 	Bind(dst any) error
 	PayloadBytes() []byte
 }
 
-// Handler processes one inbound delivery for the orchestration runtime.
+// Handler processes an inbound delivery.
 type Handler func(ctx context.Context, job InboundJob) error
 
-// JobOptions carries delivery policy from orchestration into the queue runtime.
+// JobOptions carries job delivery policy to the queue runtime.
 type JobOptions struct {
 	Queue     string
 	Delay     time.Duration

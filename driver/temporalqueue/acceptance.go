@@ -16,17 +16,18 @@ import (
 // Calling Dispatch again creates a new identity and can duplicate application effects.
 var ErrAcceptanceUnknown = errors.New("Temporal workflow acceptance is unresolved")
 
-// acceptWorkflow keeps one immutable identity across bounded retries and verifies original input on collision.
-func (b *backend) acceptWorkflow(ctx context.Context, id, kind string, input any) error {
+// acceptJob keeps one immutable identity across retries and verifies the original input on collision.
+func (b *backend) acceptJob(ctx context.Context, input delivery) error {
+	id := input.Metadata.DispatchID
 	options := client.StartWorkflowOptions{ID: id, TaskQueue: b.workflowQueue, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_FAIL, WorkflowExecutionErrorWhenAlreadyStarted: true}
 	for attempt := 0; attempt < 2; attempt++ {
-		_, err := b.clientBinding.client.ExecuteWorkflow(ctx, options, kind, input)
+		_, err := b.clientBinding.client.ExecuteWorkflow(ctx, options, jobWorkflowType, input)
 		if err == nil {
 			return nil
 		}
 		var duplicate *serviceerror.WorkflowExecutionAlreadyStarted
 		if errors.As(err, &duplicate) {
-			return b.reconcileWorkflow(ctx, id, duplicate.RunId, kind, input)
+			return b.reconcileJob(ctx, duplicate.RunId, input)
 		}
 
 		var invalid *serviceerror.InvalidArgument
@@ -55,8 +56,9 @@ func (b *backend) acceptWorkflow(ctx context.Context, id, kind string, input any
 	return ErrAcceptanceUnknown
 }
 
-// reconcileWorkflow treats only a matching original start as evidence of prior acceptance.
-func (b *backend) reconcileWorkflow(ctx context.Context, id, run, kind string, input any) error {
+// reconcileJob treats a matching original start as evidence of prior acceptance.
+func (b *backend) reconcileJob(ctx context.Context, run string, input delivery) error {
+	id := input.Metadata.DispatchID
 	if run == "" {
 		return ErrAcceptanceUnknown
 	}
@@ -66,21 +68,15 @@ func (b *backend) reconcileWorkflow(ctx context.Context, id, run, kind string, i
 		return ErrAcceptanceUnknown
 	}
 	start := event.GetWorkflowExecutionStartedEventAttributes()
-	if event == nil || event.EventId != 1 || start == nil || start.WorkflowType.GetName() != kind || start.TaskQueue.GetName() != b.workflowQueue || start.OriginalExecutionRunId != run || start.FirstExecutionRunId != run || start.Attempt != 1 || start.RetryPolicy != nil || start.CronSchedule != "" || start.ContinuedExecutionRunId != "" || start.ParentWorkflowExecution != nil {
+	if event == nil || event.EventId != 1 || start == nil || start.WorkflowType.GetName() != jobWorkflowType || start.TaskQueue.GetName() != b.workflowQueue || start.OriginalExecutionRunId != run || start.FirstExecutionRunId != run || start.Attempt != 1 || start.RetryPolicy != nil || start.CronSchedule != "" || start.ContinuedExecutionRunId != "" || start.ParentWorkflowExecution != nil {
 		return errors.New("Temporal workflow identity collision")
 	}
 	dc := converter.WithDataConverterSerializationContext(b.clientBinding.options.DataConverter, converter.WorkflowSerializationContext{Namespace: b.clientBinding.Namespace(), WorkflowID: id})
-	var actual any
-	switch input.(type) {
-	case delivery:
-		actual = &delivery{}
-	default:
-		return errors.New("unsupported Temporal acceptance protocol")
-	}
-	if err := dc.FromPayloads(start.Input, actual); err != nil {
+	var actual delivery
+	if err := dc.FromPayloads(start.Input, &actual); err != nil {
 		return ErrAcceptanceUnknown
 	}
-	if !reflect.DeepEqual(reflect.ValueOf(actual).Elem().Interface(), input) {
+	if !reflect.DeepEqual(actual, input) {
 		return errors.New("Temporal workflow immutable input collision")
 	}
 	return nil

@@ -13,7 +13,6 @@ import (
 	"github.com/goforj/queue/internal/job"
 
 	"go.temporal.io/sdk/activity"
-
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -97,7 +96,7 @@ func (b *backend) Dispatch(ctx context.Context, job queue.Job) error {
 	if err := d.validate(); err != nil {
 		return err
 	}
-	return b.acceptWorkflow(ctx, d.Metadata.DispatchID, jobWorkflowType, d)
+	return b.acceptJob(ctx, d)
 }
 
 // activityContext resolves queue policy into deterministic SDK commands.

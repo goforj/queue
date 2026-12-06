@@ -3,9 +3,10 @@ package temporalqueue
 import (
 	"context"
 	"errors"
+	"reflect"
+
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/converter"
-	"reflect"
 )
 
 // verifyDeliveryParent rejects copied reset tasks and verifies the original immutable job input.
@@ -17,21 +18,18 @@ func (b *backend) verifyDeliveryParent(ctx context.Context, d delivery) error {
 		return err
 	}
 	start := event.GetWorkflowExecutionStartedEventAttributes()
-	if event.EventId != 1 || start == nil || start.OriginalExecutionRunId != info.WorkflowExecution.RunID || start.FirstExecutionRunId != info.WorkflowExecution.RunID || start.Attempt != 1 || start.RetryPolicy != nil || start.CronSchedule != "" || start.ParentWorkflowExecution != nil || start.ContinuedExecutionRunId != "" || start.TaskQueue.GetName() != b.workflowQueue {
+	if event.EventId != 1 || start == nil || start.WorkflowType.GetName() != jobWorkflowType || start.OriginalExecutionRunId != info.WorkflowExecution.RunID || start.FirstExecutionRunId != info.WorkflowExecution.RunID || start.Attempt != 1 || start.RetryPolicy != nil || start.CronSchedule != "" || start.ParentWorkflowExecution != nil || start.ContinuedExecutionRunId != "" || start.TaskQueue.GetName() != b.workflowQueue {
 		return errAssociationRejected
 	}
 	dc := converter.WithDataConverterSerializationContext(b.clientBinding.options.DataConverter, converter.WorkflowSerializationContext{Namespace: b.clientBinding.Namespace(), WorkflowID: info.WorkflowExecution.ID})
-	if start.WorkflowType.GetName() == jobWorkflowType {
-		var expected delivery
-		if err := dc.FromPayloads(start.Input, &expected); err != nil {
-			return err
-		}
-		if expected.Metadata.DispatchID != info.WorkflowExecution.ID || info.ActivityID != expected.Metadata.JobID || !reflect.DeepEqual(expected, d) {
-			return errAssociationRejected
-		}
-		return nil
+	var expected delivery
+	if err := dc.FromPayloads(start.Input, &expected); err != nil {
+		return err
 	}
-	return errAssociationRejected
+	if expected.Metadata.DispatchID != info.WorkflowExecution.ID || info.ActivityID != expected.Metadata.JobID || !reflect.DeepEqual(expected, d) {
+		return errAssociationRejected
+	}
+	return nil
 }
 
 // errAssociationRejected distinguishes definite job identity mismatches from unavailable authority.

@@ -1427,7 +1427,7 @@ func TestRuntimeBusWrappers_NilRegisterAndDispatch(t *testing.T) {
 	}
 }
 
-// TestRuntimeBusRegisterPropagatesDeliveryAttempt verifies native and external adapters expose physical retry metadata to orchestration.
+// TestRuntimeBusRegisterPropagatesDeliveryAttempt verifies native and external adapters expose physical retry metadata to job handlers.
 func TestRuntimeBusRegisterPropagatesDeliveryAttempt(t *testing.T) {
 	tests := []struct {
 		name     string

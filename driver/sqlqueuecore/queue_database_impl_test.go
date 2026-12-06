@@ -225,7 +225,7 @@ func (e *databaseExecerStub) ExecContext(_ context.Context, query string, args .
 	return e.result, e.err
 }
 
-// TestDatabaseDeliveryJobRestoresAttemptMetadata verifies SQL persistence reaches the shared orchestration context intact.
+// TestDatabaseDeliveryJobRestoresAttemptMetadata verifies job handlers receive persisted attempt data.
 func TestDatabaseDeliveryJobRestoresAttemptMetadata(t *testing.T) {
 	wantPayload := []byte(`{"report_id":42}`)
 	wantMetadata := queue.DriverJobMetadata{

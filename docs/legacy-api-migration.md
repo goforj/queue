@@ -6,7 +6,7 @@ The root `github.com/goforj/queue` package is the supported application API. Thi
 
 | Removed surface | Replacement |
 | --- | --- |
-| `github.com/goforj/queue/bus` jobs, middleware, stores, and events | Root `queue` types and methods, with the signature changes below |
+| `github.com/goforj/queue/bus` jobs, middleware, stores, and events | Root `queue` types and methods for jobs, middleware, and job events. See the [orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover) for stores and orchestration. |
 | `github.com/goforj/queue/queuefake.New()` | `queue.NewFake()` |
 | `queue.Config.Observer` | Pass `queue.WithObserver(...)` to the constructor |
 | Root observer aliases | `queue.Observer`, `queue.ObserverFunc`, and `queue.Event` |

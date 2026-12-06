@@ -168,8 +168,8 @@ Examples:
 
 ## Temporal production contract
 
-The required `temporal` backend matrix runs `integration/temporal` against the pinned server image in `integration/testenv/temporal_image.go`. It uses public queue construction and registration, and fails server startup rather than silently skipping a selected backend. Feasibility tests remain separately named in `temporalproof`.
+The required `temporal` backend matrix runs `integration/temporal` against the pinned server image in `integration/testenv/temporal_image.go`. It uses public queue construction and registration, and fails server startup rather than silently skipping a selected backend.
 
-The production suite covers original job bytes and attempts, no-worker state, retry ordering and exhaustion, combined/split worker roles, shutdown, SDK failure propagation, lost-start reconciliation, reset rejection, resource isolation, bounded fan-out and pagination, shared remote capacity, protected internal execution history and diagnostics, and public-driver worker recovery. Process barriers cover a handler effect before acknowledgement. The driver's Temporal histories are internal transport state for ordinary Queue jobs, not an application workflow API.
+The production suite covers original job bytes and attempts, no-worker state, retry ordering and exhaustion, combined/split worker roles, shutdown, SDK failure propagation, lost-start reconciliation, reset rejection, resource isolation, shared remote activity capacity, protected internal execution history and diagnostics, and public-driver worker recovery. Process barriers cover a handler effect before acknowledgement. Temporal histories hold the driver's transport state for ordinary Queue jobs.
 
 Temporal rejects portable uniqueness and unsupported administration, so the legacy all-backend scenario list does not imply those capabilities. Its dedicated required scenario inventory is enforced by `check_integration_scenarios_contract.sh` and its module is included in race, release, coverage and dependency inventories.

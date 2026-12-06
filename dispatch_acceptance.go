@@ -13,7 +13,7 @@ type dispatchAcceptance struct {
 	callbacks []func()
 }
 
-// ensureDispatchAcceptance shares one acceptance boundary across observation, delivery, and orchestration adapters.
+// ensureDispatchAcceptance lets dispatch and observation use the same acceptance result.
 func ensureDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAcceptance) {
 	if ctx == nil {
 		ctx = context.Background()

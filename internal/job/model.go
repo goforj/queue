@@ -98,7 +98,7 @@ func toStoredJob(job Job) (StoredJob, error) {
 	}, nil
 }
 
-// envelope retains the version-one wire shape for legacy jobs and coordinator deliveries.
+// envelope retains the version-one wire shape for legacy job deliveries.
 type envelope struct {
 	Context       json.RawMessage `json:"context,omitempty"`
 	SchemaVersion int             `json:"schema_version"`
