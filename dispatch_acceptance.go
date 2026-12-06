@@ -25,7 +25,7 @@ func ensureDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAc
 	return context.WithValue(ctx, dispatchAcceptanceContextKey{}, acceptance), acceptance
 }
 
-// newDispatchAcceptance starts an independent boundary so nested workflow dispatches cannot reuse their parent's accepted state.
+// newDispatchAcceptance starts an independent boundary so nested job dispatches cannot reuse their parent's accepted state.
 func newDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAcceptance) {
 	if ctx == nil {
 		ctx = context.Background()

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/busruntime"
-	engine "github.com/goforj/queue/internal/workflow"
+	"github.com/goforj/queue/internal/job"
 )
 
 // errUnsupportedOutcome excludes SQL-style budget-free redelivery from Temporal's bounded activity policy.
@@ -18,7 +18,7 @@ func translateQueueError(err error) error {
 	if busruntime.IsUncommitted(err) {
 		return queue.Permanent(errUnsupportedOutcome)
 	}
-	if errors.Is(err, engine.ErrHandlerNotRegistered) {
+	if errors.Is(err, job.ErrHandlerNotRegistered) {
 		return queue.Permanent(err)
 	}
 	return err

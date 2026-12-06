@@ -161,13 +161,13 @@ func TestLocalDatabaseConfigDisableAutoMigrate(t *testing.T) {
 	}
 }
 
-// TestDatabaseContinuationPermissionIsScopedAndEphemeral verifies only this queue's active handler may dispatch during drain.
-func TestDatabaseContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
-	database := &databaseQueue{continuation: busruntime.NewContinuationScope()}
+// TestDatabaseNestedDispatchPermissionIsScopedAndEphemeral verifies only this queue's active handler may dispatch during drain.
+func TestDatabaseNestedDispatchPermissionIsScopedAndEphemeral(t *testing.T) {
+	database := &databaseQueue{dispatchPermit: busruntime.NewDispatchScope()}
 	database.shuttingDown.Store(true)
 	invalidJob := queue.Job{}
 
-	foreign := busruntime.NewContinuationScope()
+	foreign := busruntime.NewDispatchScope()
 	foreignCtx, releaseForeign := foreign.Permit(context.Background())
 	defer releaseForeign()
 	if err := database.Dispatch(foreignCtx, invalidJob); !errors.Is(err, queue.ErrQueuerShuttingDown) {
@@ -175,9 +175,9 @@ func TestDatabaseContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
 	}
 
 	var escaped context.Context
-	err := database.runHandlerWithContinuationPermit(context.Background(), func(ctx context.Context, _ queue.Job) error {
+	err := database.runHandlerWithDispatchPermit(context.Background(), func(ctx context.Context, _ queue.Job) error {
 		escaped = ctx
-		if !database.continuation.Owns(ctx) {
+		if !database.dispatchPermit.Owns(ctx) {
 			t.Fatal("active SQL handler did not own its continuation permit")
 		}
 		dispatchErr := database.Dispatch(ctx, invalidJob)
@@ -189,7 +189,7 @@ func TestDatabaseContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run handler with continuation permit: %v", err)
 	}
-	if database.continuation.Owns(escaped) {
+	if database.dispatchPermit.Owns(escaped) {
 		t.Fatal("handler context retained SQL continuation ownership after return")
 	}
 	if err := database.Dispatch(escaped, invalidJob); !errors.Is(err, queue.ErrQueuerShuttingDown) {
@@ -232,9 +232,8 @@ func TestDatabaseDeliveryJobRestoresAttemptMetadata(t *testing.T) {
 		SchemaVersion: queue.DriverJobMetadataVersion,
 		DispatchID:    "dsp_sql",
 		JobID:         "job_sql",
-		ChainID:       "chn_sql",
-		BatchID:       "bat_sql",
-		Queue:         "critical",
+
+		Queue: "critical",
 	}
 	encodedMetadata, err := json.Marshal(wantMetadata)
 	if err != nil {
@@ -389,20 +388,8 @@ func TestDatabasePendingRecoveryTokenPreservesPendingRecovery(t *testing.T) {
 			wantToken:  databaseRecoveryMarker,
 		},
 		{
-			name:       "recovered current generation committed application state",
-			job:        &dbJob{attempt: 2, recovered: true, recoveryToken: recoveryToken, processingToken: currentToken, applicationStateCommitted: true},
-			settlement: databaseFailureSettlement{state: "pending", attempt: 2},
-			wantToken:  currentToken,
-		},
-		{
-			name:       "ordinary current generation committed application state",
-			job:        &dbJob{attempt: 2, processingToken: currentToken, applicationStateCommitted: true},
-			settlement: databaseFailureSettlement{state: "pending", attempt: 2},
-			wantToken:  currentToken,
-		},
-		{
 			name:       "application retry starts a new owner",
-			job:        &dbJob{attempt: 2, recovered: true, recoveryToken: recoveryToken, processingToken: currentToken, applicationStateCommitted: true},
+			job:        &dbJob{attempt: 2, recovered: true, recoveryToken: recoveryToken, processingToken: currentToken},
 			settlement: databaseFailureSettlement{state: "pending", attempt: 3},
 		},
 		{
@@ -413,11 +400,6 @@ func TestDatabasePendingRecoveryTokenPreservesPendingRecovery(t *testing.T) {
 		{
 			name:       "malformed recovered generation",
 			job:        &dbJob{attempt: 2, recovered: true, recoveryToken: "malformed", processingToken: currentToken},
-			settlement: databaseFailureSettlement{state: "pending", attempt: 2},
-		},
-		{
-			name:       "malformed committed current generation",
-			job:        &dbJob{attempt: 2, processingToken: "malformed", applicationStateCommitted: true},
 			settlement: databaseFailureSettlement{state: "pending", attempt: 2},
 		},
 	}
@@ -432,7 +414,7 @@ func TestDatabasePendingRecoveryTokenPreservesPendingRecovery(t *testing.T) {
 }
 
 // TestDatabaseSettlementRecoveryTokenRepairsOnlyInheritedLineage verifies an
-// exhausted recovery settlement never replaces a receipt owner with the current
+// exhausted recovery settlement never replaces inherited proof with the current
 // physical generation or repairs an ordinary first delivery.
 func TestDatabaseSettlementRecoveryTokenRepairsOnlyInheritedLineage(t *testing.T) {
 	const (
@@ -459,15 +441,6 @@ func TestDatabaseSettlementRecoveryTokenRepairsOnlyInheritedLineage(t *testing.T
 			job:        &dbJob{recovered: true, processingToken: currentToken},
 			wantToken:  databaseRecoveryMarker,
 			wantRepair: true,
-		},
-		{
-			name: "current generation superseded provenance",
-			job: &dbJob{
-				recovered:                 true,
-				recoveryToken:             recoveryToken,
-				processingToken:           currentToken,
-				applicationStateCommitted: true,
-			},
 		},
 		{
 			name:      "malformed inherited owner",
@@ -680,7 +653,7 @@ func TestDatabaseDeliveryJobRejectsUntrustedMetadata(t *testing.T) {
 				t.Fatalf("untrusted driver metadata = %+v", metadata)
 			}
 			observed := queue.ResolveObservedJobMetadataFromJob(job)
-			if observed.DispatchID != "" || observed.JobID != "" || observed.ChainID != "" || observed.BatchID != "" {
+			if observed.DispatchID != "" || observed.JobID != "" {
 				t.Fatalf("untrusted observed correlation = %+v", observed)
 			}
 			if observed.JobType != "reports:build" || observed.JobKey == "" {
@@ -691,16 +664,16 @@ func TestDatabaseDeliveryJobRejectsUntrustedMetadata(t *testing.T) {
 }
 
 // TestDatabaseDeliveryJobRetainsLegacyEnvelopeFallback verifies NULL metadata
-// does not sever correlation for workflow envelopes already persisted by v1.
+// preserves correlation for ordinary job envelopes persisted by v1.
 func TestDatabaseDeliveryJobRetainsLegacyEnvelopeFallback(t *testing.T) {
 	payload := []byte(`{"schema_version":1,"dispatch_id":"dsp_legacy","job_id":"job_legacy","chain_id":"chn_legacy","job":{"type":"reports:build","payload":"eyJpZCI6N30="}}`)
 	job := databaseDeliveryJob(&dbJob{
-		jobType:   "bus:chain:node",
+		jobType:   "bus:job",
 		payload:   payload,
 		queueName: "critical",
 	})
 	metadata := queue.ResolveObservedJobMetadataFromJob(job)
-	if metadata.JobType != "reports:build" || metadata.DispatchID != "dsp_legacy" || metadata.JobID != "job_legacy" || metadata.ChainID != "chn_legacy" {
+	if metadata.JobType != "reports:build" || metadata.DispatchID != "dsp_legacy" || metadata.JobID != "job_legacy" {
 		t.Fatalf("legacy metadata fallback = %+v", metadata)
 	}
 }

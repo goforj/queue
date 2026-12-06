@@ -10,17 +10,17 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/driver/temporalqueue"
 	"github.com/goforj/queue/queueconfig"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/workflow"
 	"google.golang.org/protobuf/encoding/protojson"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/converter"
@@ -113,7 +113,7 @@ func (*protectedDriverConverter) ValidateProtectedPayload(payload *common.Payloa
 	return nil
 }
 
-// secretLogger retains actual SDK diagnostics so sentinel assertions include native logging paths.
+// secretLogger retains actual SDK diagnostics so sentinel assertions include SDK logging paths.
 type secretLogger struct {
 	mu   sync.Mutex
 	text strings.Builder
@@ -138,7 +138,7 @@ func (l *secretLogger) record(message string, fields ...interface{}) {
 	fmt.Fprint(&l.text, message, fields)
 }
 
-// TestTemporalDriverProtectedHistoryAndDiagnostics qualifies configured conversion on actual dispatch, hook, read and replay paths.
+// TestTemporalDriverProtectedHistoryAndDiagnostics qualifies configured conversion on job dispatch and persisted history.
 func TestTemporalDriverProtectedHistoryAndDiagnostics(t *testing.T) {
 	requireTemporalServer(t)
 	dc := &protectedDriverConverter{DataConverter: converter.NewCodecDataConverter(converter.GetDefaultDataConverter(), newProtectedTestCodec(t, 1))}
@@ -160,16 +160,12 @@ func TestTemporalDriverProtectedHistoryAndDiagnostics(t *testing.T) {
 		}
 		return nil
 	})
-	q.Register("hook", func(_ context.Context, m queue.Message) error {
-		if string(m.PayloadBytes()) != secret {
-			t.Error("hook plaintext did not roundtrip")
-		}
-		return nil
-	})
+	q.Register("protected-failure", func(context.Context, queue.Message) error { return queue.Permanent(errors.New(secret)) })
 	if err := q.StartWorkers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	id, err := queue.Continue(q.Chain(queue.NewJob("business").Payload([]byte(secret)))).OnCompletion(queue.NewJob("hook").Payload([]byte(secret))).Dispatch(t.Context())
+	result, err := q.Dispatch(t.Context(), queue.NewJob("business").Payload([]byte(secret)))
+	id := result.DispatchID
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,34 +174,29 @@ func TestTemporalDriverProtectedHistoryAndDiagnostics(t *testing.T) {
 	if err := run.Get(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	st, err := q.FindChain(t.Context(), id)
-	if err != nil || !st.Completed || string(st.Nodes[0].Job.Payload) != secret {
-		t.Fatalf("protected state %+v %v", st, err)
-	}
-	outcomes, err := q.FindContinuations(t.Context(), id)
-	if err != nil || len(outcomes) != 1 || outcomes[0].Status != "succeeded" {
-		t.Fatalf("protected hooks %+v %v", outcomes, err)
-	}
-	iterator := c.GetWorkflowHistory(t.Context(), id, run.GetRunID(), false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-	for iterator.HasNext() {
-		event, err := iterator.Next()
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, err := protojson.Marshal(event)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if bytes.Contains(raw, []byte(secret)) || bytes.Contains(raw, []byte(base64.StdEncoding.EncodeToString([]byte(secret)))) {
-			t.Fatal("secret found in persisted history")
-		}
-	}
-	replay, err := temporalqueue.NewWorkflowReplayer(q)
+	failed, err := q.Dispatch(t.Context(), queue.NewJob("protected-failure").Payload([]byte(secret)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := replay.ReplayWorkflowExecution(t.Context(), c.WorkflowService(), nil, "default", workflow.Execution{ID: id, RunID: run.GetRunID()}); err != nil {
-		t.Fatal(err)
+	failedRun := c.GetWorkflow(t.Context(), failed.DispatchID, "")
+	if err := failedRun.Get(t.Context(), nil); err == nil {
+		t.Fatal("permanent job failure completed successfully")
+	}
+	for _, execution := range []client.WorkflowRun{run, failedRun} {
+		iterator := c.GetWorkflowHistory(t.Context(), execution.GetID(), execution.GetRunID(), false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+		for iterator.HasNext() {
+			event, err := iterator.Next()
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := protojson.Marshal(event)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(raw, []byte(secret)) || bytes.Contains(raw, []byte(base64.StdEncoding.EncodeToString([]byte(secret)))) {
+				t.Fatal("secret found in persisted history")
+			}
+		}
 	}
 	logger.mu.Lock()
 	defer logger.mu.Unlock()

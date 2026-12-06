@@ -5,31 +5,14 @@ import (
 	"time"
 
 	"github.com/goforj/queue/internal/job"
-	"github.com/goforj/queue/internal/workflow"
-)
-
-// WorkflowMode selects exactly one coordinator authority for a driver resource.
-type WorkflowMode string
-
-const (
-	// WorkflowBuiltIn retains the established store-backed coordinator.
-	WorkflowBuiltIn WorkflowMode = "built-in"
-	// WorkflowNative delegates coordination to the driver bound to the same runtime.
-	WorkflowNative WorkflowMode = "native"
-	// WorkflowUnsupported explicitly disables portable workflows without fallback.
-	WorkflowUnsupported WorkflowMode = "unsupported"
 )
 
 // Settings retains typed effective options and explicit caller provenance.
 // Optional drivers validate these before root registration or worker creation.
 type Settings struct {
-	ResourceID              string
-	ResourceIDSupplied      bool
-	Store                   workflow.Store
-	StoreSupplied           bool
 	Clock                   func() time.Time
 	ClockSupplied           bool
-	Middlewares             []workflow.Middleware
+	Middlewares             []job.Middleware
 	MiddlewareSupplied      bool
 	ObserverSupplied        bool
 	Workers                 int
@@ -40,41 +23,34 @@ type Settings struct {
 	LegacyEnvelopeSupplied  bool
 }
 
-// WorkflowBinding identifies the shared executor, lifecycle owner, and driver
+// Binding identifies the shared executor, lifecycle owner, and driver
 // selected by the root constructor. Its fields cannot be replaced by a driver.
-type WorkflowBinding struct {
+type Binding struct {
 	runtime any
 	jobs    *job.Jobs
 	driver  string
 }
 
-// NewWorkflowBinding creates the identity token validated by root construction.
-func NewWorkflowBinding(runtime any, jobs *job.Jobs, driver string) *WorkflowBinding {
-	return &WorkflowBinding{runtime: runtime, jobs: jobs, driver: driver}
+// NewBinding creates the identity token validated by root construction.
+func NewBinding(runtime any, jobs *job.Jobs, driver string) *Binding {
+	return &Binding{runtime: runtime, jobs: jobs, driver: driver}
 }
 
 // Runtime returns the selected physical lifecycle owner.
-func (b *WorkflowBinding) Runtime() any { return b.runtime }
+func (b *Binding) Runtime() any { return b.runtime }
 
 // Jobs returns the executor shared with ordinary application deliveries.
-func (b *WorkflowBinding) Jobs() *job.Jobs { return b.jobs }
+func (b *Binding) Jobs() *job.Jobs { return b.jobs }
 
 // Driver returns the driver identity established by root construction.
-func (b *WorkflowBinding) Driver() string { return b.driver }
-
-// NativeCoordinator binds native coordination to the root-selected job runtime.
-type NativeCoordinator interface {
-	workflow.Engine
-	// Binding returns the exact identity supplied during construction.
-	Binding() *WorkflowBinding
-}
+func (b *Binding) Driver() string { return b.driver }
 
 // DriverLifecycle preserves resource-wide worker configuration and fatal results.
 // Done closes when the driver has a terminal runtime result; caller cancellation
 // remains separate so a timed-out shutdown can be joined again.
 type DriverLifecycle interface {
-	// Binding identifies the same resource as ordinary delivery and coordination.
-	Binding() *WorkflowBinding
+	// Binding identifies the same resource as ordinary delivery.
+	Binding() *Binding
 	// SetWorkers records the desired remote worker capacity or a deferred conflict.
 	SetWorkers(int)
 	// ConfigurationError returns a deferred fluent configuration failure.
@@ -88,7 +64,6 @@ type DriverLifecycle interface {
 }
 
 // Descriptor carries declared capabilities separately from adapted interfaces.
-// New drivers must supply an explicit mode; only the legacy bridge defaults it.
 // Construction callbacks roll back their own allocations on error. The supplying
 // module retains cleanup ownership of the backend if queue construction fails.
 type Descriptor struct {
@@ -96,9 +71,7 @@ type Descriptor struct {
 	PanicJobError     func(any) error
 	Backend           any
 	WorkerFactory     WorkerFactory
-	WorkflowMode      WorkflowMode
-	NewCoordinator    func(*WorkflowBinding) (NativeCoordinator, error)
-	NewLifecycle      func(*WorkflowBinding) (DriverLifecycle, error)
+	NewLifecycle      func(*Binding) (DriverLifecycle, error)
 	ValidateSettings  func(Settings) error
 }
 

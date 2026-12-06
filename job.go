@@ -49,7 +49,7 @@ const DriverJobMetadataVersion = busruntime.DeliveryMetadataVersion
 
 // DriverJobMetadata carries stable correlation separately from an application's
 // job type and payload. Drivers persist this metadata alongside their native
-// delivery representation so ordinary jobs do not require a workflow envelope.
+// delivery representation so ordinary jobs do not require a legacy job envelope.
 //
 // This is an advanced type intended for optional driver integrations.
 // @group Driver Integration
@@ -365,7 +365,7 @@ func DriverMetadata(job Job) DriverJobMetadata {
 	if metadata.SchemaVersion != DriverJobMetadataVersion {
 		return DriverJobMetadata{}
 	}
-	return busruntime.CloneDeliveryMetadata(metadata)
+	return metadata
 }
 
 // DriverWithMetadata returns a job carrying supported direct-delivery
@@ -378,7 +378,7 @@ func DriverWithMetadata(job Job, metadata DriverJobMetadata) Job {
 	if metadata.SchemaVersion != DriverJobMetadataVersion {
 		return job
 	}
-	job.options.metadata = busruntime.CloneDeliveryMetadata(metadata)
+	job.options.metadata = metadata
 	return job
 }
 

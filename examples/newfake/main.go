@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	// NewFake creates the canonical fake for direct and workflow tests.
+	// NewFake creates the canonical fake for job tests.
 
 	// Example: fake queue assertions
 	fake := queue.NewFake()

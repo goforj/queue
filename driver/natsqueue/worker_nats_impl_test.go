@@ -621,7 +621,7 @@ func TestNATSWorker_ProcessMessageBranches(t *testing.T) {
 		if events[0].JobType != "monitoring:check" {
 			t.Fatalf("expected unwrapped observed job type, got %q", events[0].JobType)
 		}
-		if events[0].DispatchID != "dsp_nats" || events[0].JobID != "job_nats" || events[0].ChainID != "chn_nats" {
+		if events[0].DispatchID != "dsp_nats" || events[0].JobID != "job_nats" {
 			t.Fatalf("expected correlated nats event, got %+v", events[0])
 		}
 	})

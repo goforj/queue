@@ -115,8 +115,8 @@ func TestWorkerStartupAdmissionAndJoining(t *testing.T) {
 // unstartedWorkerFixture supplies only a catalog-ready marker without creating SDK pollers.
 type unstartedWorkerFixture struct{ worker.Worker }
 
-// TestPublicNativeCapabilitiesRejectWrongResourcesAndUnfinalizedCatalogs prevents lazy or failed startup from advertising finalized registrations.
-func TestPublicNativeCapabilitiesRejectWrongResourcesAndUnfinalizedCatalogs(t *testing.T) {
+// TestPublicClientAndCapacityPolicies rejects wrong resources and invalid capacity changes.
+func TestPublicClientAndCapacityPolicies(t *testing.T) {
 	ordinary, err := queue.NewSync()
 	if err != nil {
 		t.Fatal(err)
@@ -125,23 +125,14 @@ func TestPublicNativeCapabilitiesRejectWrongResourcesAndUnfinalizedCatalogs(t *t
 	if _, err := Client(ordinary); err == nil {
 		t.Fatal("non-Temporal queue exposed a native client")
 	}
-	if _, err := RegistrationFingerprint(ordinary); err == nil {
-		t.Fatal("non-Temporal queue exposed a native catalog")
-	}
 	q, err := NewWithConfig(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer q.Shutdown(t.Context())
-	if _, err := RegistrationFingerprint(q); err == nil {
-		t.Fatal("unstarted native catalog advertised readiness")
-	}
 	b := runtimehook.DriverResource(q).(*backend)
 	b.worker = &unstartedWorkerFixture{}
-	fingerprint, err := RegistrationFingerprint(q)
-	if err != nil || fingerprint == "" {
-		t.Fatal("finalized catalog unavailable", err)
-	}
+
 	for _, mode := range []string{"zero capacity", "after startup"} {
 		t.Run(mode, func(t *testing.T) {
 			count := 2

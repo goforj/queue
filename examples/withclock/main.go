@@ -11,9 +11,9 @@ import (
 )
 
 func main() {
-	// WithClock overrides the workflow runtime clock.
+	// WithClock overrides the job runtime clock.
 
-	// Example: workflow clock
+	// Example: job clock
 	q, err := queue.New(
 		queue.Config{Driver: queue.DriverSync},
 		queue.WithClock(func() time.Time { return time.Unix(0, 0) }),

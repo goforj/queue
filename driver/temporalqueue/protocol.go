@@ -10,7 +10,7 @@ import (
 
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/busruntime"
-	engine "github.com/goforj/queue/internal/workflow"
+	"github.com/goforj/queue/internal/job"
 
 	"go.temporal.io/sdk/activity"
 
@@ -19,11 +19,8 @@ import (
 )
 
 const (
-	jobWorkflowType         = "goforj.queue.job.v1"
-	coordinatorWorkflowType = "goforj.queue.coordinator.v1"
-	deliveryActivityType    = "goforj.queue.delivery.v1"
-	journalKey              = "goforj.queue.journal.v1"
-	maxMembers              = 256
+	jobWorkflowType      = "goforj.queue.job.v1"
+	deliveryActivityType = "goforj.queue.delivery.v1"
 )
 
 // delivery carries canonical application bytes independently of SDK type registration.
@@ -44,7 +41,7 @@ type delivery struct {
 
 // validate checks untrusted persisted workflow input before scheduling application code.
 func (d delivery) validate() error {
-	for _, value := range []string{d.Type, d.WorkflowQueue, d.ActivityQueue, d.Metadata.DispatchID, d.Metadata.JobID, d.Metadata.ChainID, d.Metadata.BatchID, d.Metadata.Queue} {
+	for _, value := range []string{d.Type, d.WorkflowQueue, d.ActivityQueue, d.Metadata.DispatchID, d.Metadata.JobID, d.Metadata.Queue} {
 		if !utf8.ValidString(value) {
 			return errors.New("Temporal delivery identifiers must be valid UTF-8")
 		}
@@ -56,7 +53,7 @@ func (d delivery) validate() error {
 	if d.WorkflowQueue == "" || d.ActivityQueue == "" || len(d.WorkflowQueue) > 255 || len(d.ActivityQueue) > 255 || d.Version != 1 || d.Type == "" || len(d.Type) > 256 || strings.HasPrefix(d.Type, "bus:") || strings.HasPrefix(d.Type, "goforj.queue.") || len(d.Payload) > 128<<10 || d.Timeout < 0 || d.Retry < 0 || d.Backoff < 0 || d.Delay < 0 {
 		return errors.New("invalid Temporal queue delivery")
 	}
-	if d.Metadata.SchemaVersion != busruntime.DeliveryMetadataVersion || d.Metadata.DispatchID == "" || d.Metadata.JobID == "" || len(d.Metadata.DispatchID) > 256 || len(d.Metadata.JobID) > 256 || len(d.Metadata.ChainID) > 256 || len(d.Metadata.BatchID) > 256 || len(d.Metadata.Queue) > 255 {
+	if d.Metadata.SchemaVersion != busruntime.DeliveryMetadataVersion || d.Metadata.DispatchID == "" || d.Metadata.JobID == "" || len(d.Metadata.DispatchID) > 256 || len(d.Metadata.JobID) > 256 || len(d.Metadata.Queue) > 255 {
 		return errors.New("invalid Temporal queue correlation")
 	}
 	return nil
@@ -111,9 +108,6 @@ func activityContext(ctx workflow.Context, d delivery) workflow.Context {
 
 // jobWorkflow executes one portable job with server-owned delay and retry state.
 func jobWorkflow(ctx workflow.Context, d delivery) error {
-	if d.Metadata.ChainID != "" || d.Metadata.BatchID != "" || d.Metadata.Continuation != nil {
-		return invalidAdapterError()
-	}
 	if err := validatePortableExecution(ctx, d.Metadata.DispatchID, d.WorkflowQueue, jobWorkflowType); err != nil {
 		return err
 	}
@@ -137,20 +131,7 @@ func (b *backend) executeDelivery(ctx context.Context, d delivery) (err error) {
 		return temporal.NewNonRetryableApplicationError("delivery worker association rejected", "goforj.invalid.v1", nil)
 	}
 	info := activity.GetInfo(ctx)
-	if d.Metadata.ChainID != "" && d.Metadata.BatchID != "" {
-		return invalidAdapterError()
-	}
-	parent := d.Metadata.DispatchID
-	kind := jobWorkflowType
-	if d.Metadata.ChainID != "" {
-		parent = d.Metadata.ChainID
-		kind = coordinatorWorkflowType
-	}
-	if d.Metadata.BatchID != "" {
-		parent = d.Metadata.BatchID
-		kind = coordinatorWorkflowType
-	}
-	if info.WorkflowExecution.ID != parent || info.WorkflowType.Name != kind {
+	if info.WorkflowExecution.ID != d.Metadata.DispatchID || info.WorkflowType.Name != jobWorkflowType {
 		return invalidAdapterError()
 	}
 	release, err := b.gate.enter()
@@ -164,11 +145,11 @@ func (b *backend) executeDelivery(ctx context.Context, d delivery) (err error) {
 			return rejection
 		}
 		if errors.Is(err, errAssociationRejected) {
-			return temporal.NewNonRetryableApplicationError("continuation association rejected", "goforj.invalid.v1", nil)
+			return temporal.NewNonRetryableApplicationError("job association rejected", "goforj.invalid.v1", nil)
 		}
-		return temporal.NewApplicationError("continuation authority unavailable", "goforj.unavailable.v1")
+		return temporal.NewApplicationError("job authority unavailable", "goforj.unavailable.v1")
 	}
-	// Only portable callbacks use the queue error translator; native activities retain SDK semantics.
+	// Handler panic values must not enter durable SDK error history.
 	defer func() {
 		if recover() != nil {
 			err = temporal.NewNonRetryableApplicationError("queue handler panicked", "goforj.panic.v1", nil)
@@ -178,8 +159,8 @@ func (b *backend) executeDelivery(ctx context.Context, d delivery) (err error) {
 	handler := b.handlers[d.Type]
 	b.mu.Unlock()
 	if handler == nil {
-		err = b.binding.Jobs().ExecuteDirect(ctx, engine.StoredJob{Type: d.Type, Payload: d.Payload, Options: engine.JobOptions{Queue: d.Metadata.Queue, Timeout: d.Timeout, Retry: d.Retry, Backoff: d.Backoff}}, d.Metadata, busruntime.DeliveryAttempt{Number: int(activity.GetInfo(ctx).Attempt) - 1, MaxRetry: d.Retry})
-		if errors.Is(err, engine.ErrHandlerNotRegistered) {
+		err = b.binding.Jobs().ExecuteDirect(ctx, job.StoredJob{Type: d.Type, Payload: d.Payload, Options: job.JobOptions{Queue: d.Metadata.Queue, Timeout: d.Timeout, Retry: d.Retry, Backoff: d.Backoff}}, d.Metadata, busruntime.DeliveryAttempt{Number: int(activity.GetInfo(ctx).Attempt) - 1, MaxRetry: d.Retry})
+		if errors.Is(err, job.ErrHandlerNotRegistered) {
 			return temporal.NewNonRetryableApplicationError("queue handler is not registered", "goforj.missing-handler.v1", nil)
 		}
 	} else {

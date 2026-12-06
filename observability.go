@@ -25,8 +25,8 @@ const (
 	EventLayerQueue EventLayer = "queue"
 	// EventLayerWorker identifies physical delivery and handler-attempt facts.
 	EventLayerWorker EventLayer = "worker"
-	// EventLayerWorkflow identifies chain, batch, and continuation facts.
-	EventLayerWorkflow EventLayer = "workflow"
+	// EventLayerJob identifies logical job execution facts.
+	EventLayerJob EventLayer = "job"
 )
 
 // EventKind identifies a queue runtime event.
@@ -74,33 +74,9 @@ const (
 	EventJobSucceeded EventKind = "job_succeeded"
 	// EventJobFailed indicates logical job execution reached a failed outcome.
 	EventJobFailed EventKind = "job_failed"
-	// EventChainStarted indicates a chain was created and started.
-	EventChainStarted EventKind = "chain_started"
-	// EventChainAdvanced indicates a chain advanced to its next job.
-	EventChainAdvanced EventKind = "chain_advanced"
-	// EventChainCompleted indicates a chain completed successfully.
-	EventChainCompleted EventKind = "chain_completed"
-	// EventChainFailed indicates a chain reached a failed outcome.
-	EventChainFailed EventKind = "chain_failed"
-	// EventBatchStarted indicates a batch was created and started.
-	EventBatchStarted EventKind = "batch_started"
-	// EventBatchProgressed indicates a batch job reached a terminal outcome.
-	EventBatchProgressed EventKind = "batch_progressed"
-	// EventBatchCompleted indicates a batch completed successfully.
-	EventBatchCompleted EventKind = "batch_completed"
-	// EventBatchFailed indicates a batch reached a failed outcome.
-	EventBatchFailed EventKind = "batch_failed"
-	// EventBatchCancelled indicates remaining batch work was cancelled.
-	EventBatchCancelled EventKind = "batch_cancelled"
-	// EventCallbackStarted indicates an ephemeral workflow callback began.
-	EventCallbackStarted EventKind = "callback_started"
-	// EventCallbackSucceeded indicates an ephemeral workflow callback succeeded.
-	EventCallbackSucceeded EventKind = "callback_succeeded"
-	// EventCallbackFailed indicates an ephemeral workflow callback failed.
-	EventCallbackFailed EventKind = "callback_failed"
 )
 
-// Event is emitted through Observer hooks for queue, worker, and workflow activity.
+// Event is emitted through Observer hooks for dispatch, delivery, and job execution.
 // @group Driver Integration
 type Event struct {
 	SchemaVersion int
@@ -113,17 +89,16 @@ type Event struct {
 	JobKey        string
 	DispatchID    string
 	JobID         string
-	ChainID       string
-	BatchID       string
-	Attempt       int
-	MaxRetry      int
-	Scheduled     bool
-	Duration      time.Duration
-	Err           error
-	Time          time.Time
+
+	Attempt   int
+	MaxRetry  int
+	Scheduled bool
+	Duration  time.Duration
+	Err       error
+	Time      time.Time
 }
 
-// Observer receives queue, worker, and workflow events.
+// Observer receives dispatch, delivery, and job execution events.
 // Implementations must be safe for concurrent calls from dispatchers and workers.
 // @group Observability
 type Observer interface {
@@ -1039,10 +1014,9 @@ func (q *observedQueue) Dispatch(ctx context.Context, job Job) error {
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		MaxRetry:   optionInt(opts.maxRetry),
-		Scheduled:  opts.delay > 0,
+
+		MaxRetry:  optionInt(opts.maxRetry),
+		Scheduled: opts.delay > 0,
 	}
 	acceptance.onAccepted(func() {
 		accepted := base
@@ -1117,12 +1091,11 @@ func wrapObservedHandler(observer Observer, driver Driver, queueName string, job
 			JobKey:     metadata.JobKey,
 			DispatchID: metadata.DispatchID,
 			JobID:      metadata.JobID,
-			ChainID:    metadata.ChainID,
-			BatchID:    metadata.BatchID,
-			Attempt:    opts.attempt,
-			MaxRetry:   optionInt(opts.maxRetry),
-			Scheduled:  opts.delay > 0,
-			Time:       start,
+
+			Attempt:   opts.attempt,
+			MaxRetry:  optionInt(opts.maxRetry),
+			Scheduled: opts.delay > 0,
+			Time:      start,
 		}
 		base.Kind = EventProcessStarted
 		if base.Attempt > 0 {
@@ -1197,7 +1170,7 @@ func SafeObserve(ctx context.Context, observer Observer, event Event) {
 	observer.Observe(ctx, event)
 }
 
-// normalizeObservedEvent fills portable metadata at the observation boundary so drivers and workflows cannot diverge on envelope construction.
+// normalizeObservedEvent fills portable metadata at the observation boundary so different drivers emit consistent envelopes.
 func normalizeObservedEvent(event Event) Event {
 	if event.SchemaVersion == 0 {
 		event.SchemaVersion = eventSchemaVersion
@@ -1214,7 +1187,7 @@ func normalizeObservedEvent(event Event) Event {
 	return event
 }
 
-// eventLayerForKind preserves meaningful delivery and workflow boundaries inside the single public event model.
+// eventLayerForKind preserves meaningful dispatch, delivery, and job execution boundaries inside the single public event model.
 func eventLayerForKind(kind EventKind) EventLayer {
 	switch kind {
 	case EventProcessStarted,
@@ -1226,22 +1199,8 @@ func eventLayerForKind(kind EventKind) EventLayer {
 		EventRepublishFailed,
 		EventSettlementFailed:
 		return EventLayerWorker
-	case EventJobStarted,
-		EventJobSucceeded,
-		EventJobFailed,
-		EventChainStarted,
-		EventChainAdvanced,
-		EventChainCompleted,
-		EventChainFailed,
-		EventBatchStarted,
-		EventBatchProgressed,
-		EventBatchCompleted,
-		EventBatchFailed,
-		EventBatchCancelled,
-		EventCallbackStarted,
-		EventCallbackSucceeded,
-		EventCallbackFailed:
-		return EventLayerWorkflow
+	case EventJobStarted, EventJobSucceeded, EventJobFailed:
+		return EventLayerJob
 	default:
 		return EventLayerQueue
 	}

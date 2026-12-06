@@ -1,4 +1,4 @@
-// Package jobidentity centralizes logical payload normalization and telemetry correlation shared by queue and workflow layers.
+// Package jobidentity centralizes logical payload normalization and telemetry correlation shared by queue and worker layers.
 package jobidentity
 
 import (
@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// CanonicalPayload normalizes legacy representations of an absent workflow payload.
+// CanonicalPayload normalizes legacy representations of an absent job payload.
 func CanonicalPayload(payload []byte) []byte {
 	if len(payload) == 0 || bytes.Equal(payload, []byte("null")) {
 		return nil

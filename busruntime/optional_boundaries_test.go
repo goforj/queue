@@ -21,17 +21,17 @@ func TestDeliverySettlementNilInputsRemainOptional(t *testing.T) {
 	absent.Commit()
 }
 
-// TestZeroContinuationScopeNeverAuthorizesDispatch proves nil and zero-value
+// TestZeroDispatchScopeNeverAuthorizesDispatch proves nil and zero-value
 // scopes preserve their documented no-permission behavior.
-func TestZeroContinuationScopeNeverAuthorizesDispatch(t *testing.T) {
-	var nilScope *ContinuationScope
+func TestZeroDispatchScopeNeverAuthorizesDispatch(t *testing.T) {
+	var nilScope *DispatchScope
 	ctx, release := nilScope.Permit(nil)
 	release()
 	if ctx == nil || nilScope.Owns(ctx) {
 		t.Fatal("nil continuation scope granted permission")
 	}
 
-	zeroScope := &ContinuationScope{}
+	zeroScope := &DispatchScope{}
 	ctx, release = zeroScope.Permit(context.Background())
 	release()
 	if zeroScope.Owns(ctx) {

@@ -38,23 +38,3 @@ func (p portableWorkflows) jobWorkflow(ctx workflow.Context, d delivery) error {
 	}
 	return jobWorkflow(ctx, d)
 }
-
-// coordinatorWorkflow validates every member and hook target before the coordinator can publish or schedule work.
-func (p portableWorkflows) coordinatorWorkflow(ctx workflow.Context, def workflowDefinition) error {
-	if workflow.GetVersion(ctx, portableRoutingChangeID, workflow.DefaultVersion, 1) == 1 {
-		if workflow.GetInfo(ctx).Namespace != p.namespace || def.Resource != p.namespace+":"+p.queue || def.Queue != p.queue || def.WorkflowQueue != p.workflowQueue || len(def.Jobs) > maxMembers || len(def.Hooks) > 32 {
-			return invalidAdapterError()
-		}
-		for _, job := range def.Jobs {
-			if err := p.validateDelivery(job); err != nil {
-				return err
-			}
-		}
-		for _, hook := range def.Hooks {
-			if err := p.validateDelivery(hook.Job); err != nil {
-				return err
-			}
-		}
-	}
-	return coordinatorWorkflow(ctx, def)
-}

@@ -13,22 +13,22 @@ import (
 
 // localQueue is an in-memory queue implementation supporting sync and workerpool drivers.
 type localQueue struct {
-	driver       Driver
-	cfg          WorkerpoolConfig
-	mu           sync.RWMutex
-	metricsMu    sync.RWMutex
-	queueMu      sync.RWMutex
-	handlers     map[string]Handler
-	unique       uniqueness.MemoryStore
-	metrics      map[string]*localQueueMetrics
-	pausedQueues map[string]bool
-	workQueue    chan queuedJob
-	workPending  int
-	workIdle     chan struct{}
-	continuation *busruntime.ContinuationScope
-	resizeBuffer bool
-	shutdownOnce sync.Once
-	workerWG     sync.WaitGroup
+	driver         Driver
+	cfg            WorkerpoolConfig
+	mu             sync.RWMutex
+	metricsMu      sync.RWMutex
+	queueMu        sync.RWMutex
+	handlers       map[string]Handler
+	unique         uniqueness.MemoryStore
+	metrics        map[string]*localQueueMetrics
+	pausedQueues   map[string]bool
+	workQueue      chan queuedJob
+	workPending    int
+	workIdle       chan struct{}
+	dispatchPermit *busruntime.DispatchScope
+	resizeBuffer   bool
+	shutdownOnce   sync.Once
+	workerWG       sync.WaitGroup
 
 	syncWorkMu      sync.Mutex
 	syncWorkPending int
@@ -65,13 +65,13 @@ func newLocalQueue(driver Driver) *localQueue {
 func newLocalQueueWithConfig(driver Driver, cfg WorkerpoolConfig) *localQueue {
 	resizeBuffer := cfg.QueueCapacity <= 0
 	q := &localQueue{
-		driver:       driver,
-		cfg:          cfg.normalize(),
-		handlers:     make(map[string]Handler),
-		metrics:      make(map[string]*localQueueMetrics),
-		pausedQueues: make(map[string]bool),
-		continuation: busruntime.NewContinuationScope(),
-		resizeBuffer: resizeBuffer,
+		driver:         driver,
+		cfg:            cfg.normalize(),
+		handlers:       make(map[string]Handler),
+		metrics:        make(map[string]*localQueueMetrics),
+		pausedQueues:   make(map[string]bool),
+		dispatchPermit: busruntime.NewDispatchScope(),
+		resizeBuffer:   resizeBuffer,
 	}
 	return q
 }
@@ -154,7 +154,7 @@ func (d *localQueue) Shutdown(ctx context.Context) error {
 }
 
 // DrainWorkers stops admission from unrelated callers and waits for the
-// accepted local work tree to finish while handler continuations remain valid.
+// accepted local work tree to finish while active handlers can dispatch nested jobs.
 func (d *localQueue) DrainWorkers(ctx context.Context) error {
 	if d.driver != DriverWorkerpool && d.driver != DriverSync {
 		return nil
@@ -214,7 +214,7 @@ func (d *localQueue) Ready(ctx context.Context) error {
 //	_, _ = q.Dispatch(context.Background(), job)
 func (d *localQueue) Dispatch(ctx context.Context, job Job) error {
 	ctx, acceptance := ensureDispatchAcceptance(ctx)
-	if d.shuttingDown.Load() && !d.continuation.Owns(ctx) {
+	if d.shuttingDown.Load() && !d.dispatchPermit.Owns(ctx) {
 		return ErrQueuerShuttingDown
 	}
 	if err := job.validate(); err != nil {
@@ -311,7 +311,7 @@ func (d *localQueue) enqueueNow(ctx context.Context, job Job, parsed jobOptions)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		metrics.Active++
 	})
-	err := d.runWithRetry(busruntime.DeliveryExecutionContext(ctx), job, parsed)
+	err := d.runWithRetry(ctx, job, parsed)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		if metrics.Active > 0 {
 			metrics.Active--
@@ -343,8 +343,8 @@ func (d *localQueue) enqueueReservedAsync(ctx context.Context, job Job, parsed j
 	if markAcceptance && acceptance != nil {
 		ready = make(chan struct{})
 	}
-	queued := queuedJob{ctx: busruntime.DeliveryExecutionContext(ctx), job: job, opts: parsed, ready: ready}
-	if d.continuation.Owns(ctx) {
+	queued := queuedJob{ctx: ctx, job: job, opts: parsed, ready: ready}
+	if d.dispatchPermit.Owns(ctx) {
 		select {
 		case workQueue <- queued:
 			d.recordQueuedJob(parsed, acceptance, ready)
@@ -386,7 +386,7 @@ func (d *localQueue) recordQueuedJob(parsed jobOptions, acceptance *dispatchAcce
 func (d *localQueue) reserveWorkerQueue(ctx context.Context) (chan queuedJob, error) {
 	d.queueMu.Lock()
 	defer d.queueMu.Unlock()
-	if d.shuttingDown.Load() && !d.continuation.Owns(ctx) {
+	if d.shuttingDown.Load() && !d.dispatchPermit.Owns(ctx) {
 		return nil, ErrQueuerShuttingDown
 	}
 	if d.workQueue == nil {
@@ -409,7 +409,7 @@ func (d *localQueue) reserveWorkerQueue(ctx context.Context) (chan queuedJob, er
 func (d *localQueue) reserveSyncWork(ctx context.Context) error {
 	d.syncWorkMu.Lock()
 	defer d.syncWorkMu.Unlock()
-	if d.shuttingDown.Load() && !d.continuation.Owns(ctx) {
+	if d.shuttingDown.Load() && !d.dispatchPermit.Owns(ctx) {
 		return ErrQueuerShuttingDown
 	}
 	if d.syncWorkPending == 0 {
@@ -611,7 +611,7 @@ func (d *localQueue) runWithRetry(ctx context.Context, job Job, parsed jobOption
 	for attempt := 0; ; {
 		delivery := busruntime.DeliveryAttempt{Number: attempt, MaxRetry: maxRetry}
 		attemptCtx := busruntime.WithDeliveryAttempt(ctx, delivery)
-		attemptCtx, release := d.continuation.Permit(attemptCtx)
+		attemptCtx, release := d.dispatchPermit.Permit(attemptCtx)
 		err := func() error {
 			defer release()
 			return d.run(attemptCtx, jobForRun.withAttempt(attempt))

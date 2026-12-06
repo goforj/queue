@@ -104,11 +104,10 @@ func (w *redisWorker) processTask(ctx context.Context, job *backend.Task, handle
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    transport.attempt,
-		MaxRetry:   maxRetry,
-		Time:       start,
+
+		Attempt:  transport.attempt,
+		MaxRetry: maxRetry,
+		Time:     start,
 	}
 	observeRedisAttemptStart(ctx, w.obs, base)
 	defer func() {

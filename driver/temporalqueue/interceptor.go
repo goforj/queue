@@ -48,7 +48,7 @@ func (i *resourceInterceptor) InterceptActivity(ctx context.Context, next interc
 	return &admittedActivity{ActivityInboundInterceptorBase: interceptor.ActivityInboundInterceptorBase{Next: next}, gate: i.gate, limits: i.limits}
 }
 
-// InterceptWorkflow rejects malformed propagated input before the application workflow runs.
+// InterceptWorkflow rejects malformed propagated input before the private job workflow runs.
 func (i *resourceInterceptor) InterceptWorkflow(ctx workflow.Context, next interceptor.WorkflowInboundInterceptor) interceptor.WorkflowInboundInterceptor {
 	return &guardedInboundWorkflow{limits: i.limits, overhead: i.overhead, gate: i.gate, WorkflowInboundInterceptorBase: interceptor.WorkflowInboundInterceptorBase{Next: next}}
 }
@@ -68,13 +68,6 @@ func (i *guardedInboundWorkflow) ExecuteWorkflow(ctx workflow.Context, input *in
 			panic(err)
 		}
 		return nil, err
-	}
-	for _, argument := range input.Args {
-		if definition, ok := argument.(workflowDefinition); ok {
-			if definition.JournalBudget != i.limits.MaxPayloadBytes || definition.EncodingOverhead != i.overhead {
-				return nil, invalidAdapterError()
-			}
-		}
 	}
 	return i.Next.ExecuteWorkflow(ctx, input)
 }

@@ -6,9 +6,11 @@ import (
 	"runtime"
 	"sync"
 
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 )
 
 // workerRoleSpec resolves one physical worker without multiplying remote activity capacity.
@@ -27,10 +29,6 @@ func (b *backend) workerSpecs() []workerRoleSpec {
 
 // startWorkerSet creates every registry before starting any poller and rolls back the whole set on failure.
 func (b *backend) startWorkerSet(c client.Client) (err error) {
-	plan, err := b.applicationPlan()
-	if err != nil {
-		return err
-	}
 	var workers []worker.Worker
 	var barriers []chan struct{}
 	for _, spec := range b.workerSpecs() {
@@ -59,7 +57,7 @@ func (b *backend) startWorkerSet(c client.Client) (err error) {
 		}
 		options.OnFatalError = b.onFatal
 		w := worker.New(c, spec.taskQueue, options)
-		if err := plan.apply(b, w, spec.role); err != nil {
+		if err := b.registerJobWorker(w, spec.role); err != nil {
 			return err
 		}
 		workers = append(workers, w)
@@ -108,6 +106,22 @@ func (b *backend) startWorkerSet(c client.Client) (err error) {
 		if startErr != nil {
 			return errors.New("Temporal worker startup failed")
 		}
+	}
+	return nil
+}
+
+// registerJobWorker installs only the private durable job transport protocol for each role.
+func (b *backend) registerJobWorker(w worker.Worker, role string) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("Temporal SDK registration rejected")
+		}
+	}()
+	if role != "activity" {
+		w.RegisterWorkflowWithOptions(b.portableWorkflows().jobWorkflow, workflow.RegisterOptions{Name: jobWorkflowType})
+	}
+	if role != "workflow" {
+		w.RegisterActivityWithOptions(b.executeDelivery, activity.RegisterOptions{Name: deliveryActivityType})
 	}
 	return nil
 }

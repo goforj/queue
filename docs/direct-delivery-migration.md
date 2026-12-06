@@ -13,8 +13,6 @@
 }
 ```
 
-`chain_id` and `batch_id` are reserved in the same record for correlated delivery kinds. Direct jobs leave them empty. The application payload is never nested inside this record.
-
 Drivers carry the record using their native transport boundary:
 
 - Sync and Workerpool retain it privately on the in-memory `Job` value.
@@ -22,11 +20,9 @@ Drivers carry the record using their native transport boundary:
 - NATS, SQS, and RabbitMQ add an optional `metadata` member to their existing transport message.
 - SQL stores JSON in the nullable `queue_jobs.metadata_json` column.
 
-Missing metadata is valid for legacy and low-level deliveries. Version 1 is trusted. Malformed or unknown versions never block application delivery and never supply correlation IDs; workers fall back to the physical application identity or decode a supported version-one workflow envelope.
+Missing metadata is valid for legacy and low-level deliveries. Version 1 is trusted. Malformed or unknown versions never block application delivery and never supply correlation IDs; workers fall back to the physical application identity.
 
-Chains, batches, and ephemeral callbacks continue to use the version-one workflow envelope because their durable state transitions require orchestration fields. New workers keep all four legacy handlers registered, so old backlog remains readable.
-
-Application job types equal to `bus:job`, `bus:chain:node`, `bus:batch:job`, or `bus:callback` continue through the legacy direct envelope. This prevents an application registration from replacing a reserved workflow handler.
+Application jobs queued through the retired `bus` package may still use the legacy `bus:job` envelope during the ordinary direct-delivery rollout. This compatibility path does not include the removed chain, batch, or callback protocols.
 
 ## Deployment Order
 
@@ -70,6 +66,17 @@ Pre-version high-level workflow envelopes contained freshly generated correlatio
 
 The current release retains dual claims unconditionally. A future release may stop writing historical keys only after the last old SQL producer has been removed and at least the longest `UniqueFor` duration it could have written has elapsed. Operators do not need to delete existing lock rows; normal expiry pruning removes both formats. The historical delimiter format can conflate distinct canonical jobs, such as type `a` with payload `b:c` and type `a:b` with payload `c` on the same queue, so the transition conservatively retains those false collisions until historical claiming is retired. Canonical version-one identity provides stable logical uniqueness for new work.
 
+## Queue v0.4.1 orchestration cutover
+
+Queue v0.4.1 includes public `Chain`, `Batch`, and named continuation APIs. This release removes those APIs and their persisted protocols. Queue does not import active orchestration records or Temporal histories into a new format.
+
+1. Stop producers from creating chains and batches. Use the v0.4.1 deployment to list active records and continuation outcomes in each configured workflow store.
+2. Keep the v0.4.1 workers, registrations, and stores running until every chain, batch, and continuation reaches a terminal outcome. Preserve the old Temporal worker deployment and task queue while its accepted executions remain open. New Temporal workers do not execute v0.4.1 orchestration histories.
+3. Upgrade only after the old orchestration backlog is drained. Keep the ordinary `bus:job` rollout steps above when changing ordinary job delivery at the same time.
+4. Move new orchestration to an application-owned workflow engine. Dispatch individual Queue jobs from that engine when they need queue delivery. Queue does not provide chain, batch, continuation, or workflow-store replacements.
+
+If you need to keep work pending across the upgrade, leave the old worker and its state store deployed until it settles. Do not point the new release at old workflow tables or assume that copied rows or Temporal history represent equivalent job state. Keep old v0.4.1 images available for rollback while old executions remain open. Record any old-to-new business ID mapping in the application if operators need cross-upgrade lookup.
+
 ## Trace propagation
 
 Use `queue.WithContextPropagator(propagator)` on the producer and worker to carry trace metadata across transports. Queue stores the selected fields in delivery metadata and preserves the worker's deadline and cancellation when it restores them. Workers also understand the context field in legacy delivery envelopes.
@@ -81,7 +88,7 @@ For a Redis deployment, upgrade the driver with the root Queue module so the wor
 - **Source/API:** Existing root direct-delivery calls retain their signatures. Driver metadata helpers and `WithLegacyDirectEnvelope` are additive advanced APIs. The current release separately removes the retired `bus` package; follow the [legacy API migration guide](legacy-api-migration.md).
 - **Configuration:** Direct-delivery configuration remains valid and the migration option is temporary and opt-in. The current release separately replaces root `Config.Observer` with `queue.WithObserver` as described in the legacy API migration guide.
 - **Persisted data:** SQL adds two nullable columns, `metadata_json` and `processing_token`. Existing rows remain readable and retain `NULL` in both columns; old producers can continue inserting rows that omit them after migration. During the uniqueness transition, each accepted SQL `UniqueFor` dispatch stores both historical and canonical lock rows in the existing table. Existing locks are not rewritten, and expiry pruning removes both formats.
-- **Wire:** New root direct deliveries use the application type and payload plus optional transport metadata. Persisted version-one workflow envelopes remain readable; the removed public raw-runtime bus emitter has no root replacement.
+- **Wire:** New root direct deliveries use the application type and payload plus optional transport metadata. The legacy `bus:job` compatibility envelope remains readable during the ordinary delivery rollout. Chain, batch, and callback envelopes require v0.4.1 workers and must drain before upgrade.
 - **Runtime behavior:** Exact `Job.PayloadBytes()` are delivered without a JSON re-marshal. Arbitrary bytes now reach the handler; `Message.Bind` reports a JSON error only if the application chooses to bind non-JSON bytes. An absent payload remains absent instead of becoming literal JSON `null`.
 - **Operations:** Worker-first rollout and backlog-aware rollback are required as described above. SQL additionally requires complete old/new worker-fleet separation in both directions.
 - **Minimum Go version:** Unchanged.

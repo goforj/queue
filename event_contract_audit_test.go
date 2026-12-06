@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/internal/workflow"
+	"github.com/goforj/queue/internal/job"
 )
 
-// TestInternalWorkflowKindsMapToPublicCatalog prevents the private engine from
+// TestInternalJobKindsMapToPublicCatalog prevents the private engine from
 // casting an undocumented kind or an incorrectly layered fact into queue.Event.
-func TestInternalWorkflowKindsMapToPublicCatalog(t *testing.T) {
+func TestInternalJobKindsMapToPublicCatalog(t *testing.T) {
 	t.Parallel()
 
 	root := eventReferenceRoot(t)
@@ -23,58 +23,57 @@ func TestInternalWorkflowKindsMapToPublicCatalog(t *testing.T) {
 		publicByKind[definition.kind] = definition.name
 	}
 
-	workflowDefinitions := parsePackageEventKindDefinitions(t, filepath.Join(root, "internal", "job"))
-	for _, definition := range workflowDefinitions {
+	jobDefinitions := parsePackageEventKindDefinitions(t, filepath.Join(root, "internal", "job"))
+	for _, definition := range jobDefinitions {
 		publicName, ok := publicByKind[definition.kind]
 		if !ok {
-			t.Errorf("internal workflow kind %s (%q) has no public EventKind", definition.name, definition.kind)
+			t.Errorf("internal job kind %s (%q) has no public EventKind", definition.name, definition.kind)
 			continue
 		}
 		if publicName != definition.name {
-			t.Errorf("internal workflow kind %s (%q) maps to public identifier %s", definition.name, definition.kind, publicName)
+			t.Errorf("internal job kind %s (%q) maps to public identifier %s", definition.name, definition.kind, publicName)
 		}
-		wantLayer := EventLayerWorkflow
+		wantLayer := EventLayerJob
 		switch definition.kind {
 		case EventDispatchStarted, EventDispatchSucceeded, EventDispatchFailed:
 			wantLayer = EventLayerQueue
 		}
 		if gotLayer := eventLayerForKind(definition.kind); gotLayer != wantLayer {
-			t.Errorf("internal workflow kind %s (%q) maps to layer %q, want %q", definition.name, definition.kind, gotLayer, wantLayer)
+			t.Errorf("internal job kind %s (%q) maps to layer %q, want %q", definition.name, definition.kind, gotLayer, wantLayer)
 		}
 	}
 }
 
-// TestWorkflowObserverAdapterTranslatesEveryField verifies the internal engine
+// TestJobObserverAdapterTranslatesEveryField verifies the internal engine
 // cannot lose correlation or application identity at the unified public boundary.
-func TestWorkflowObserverAdapterTranslatesEveryField(t *testing.T) {
-	assertWorkflowEventShape(t)
+func TestJobObserverAdapterTranslatesEveryField(t *testing.T) {
+	assertJobEventShape(t)
 
 	type contextKey struct{}
 	ctx := context.WithValue(context.Background(), contextKey{}, "observer-context")
-	wantErr := errors.New("batch failed")
+	wantErr := errors.New("job failed")
 	wantTime := time.Date(2026, time.July, 20, 12, 30, 0, 0, time.UTC)
-	internalEvent := workflow.Event{
+	internalEvent := job.Event{
 		SchemaVersion: 7,
 		EventID:       "evt_adapter_contract",
-		Kind:          workflow.EventBatchFailed,
+		Kind:          job.EventJobFailed,
 		DispatchID:    "dsp_adapter_contract",
 		JobID:         "job_adapter_contract",
-		ChainID:       "chn_adapter_contract",
-		BatchID:       "bat_adapter_contract",
-		Attempt:       3,
-		JobType:       "reports:build",
-		JobKey:        "job-key-adapter-contract",
-		Queue:         "critical",
-		Duration:      42 * time.Millisecond,
-		Time:          wantTime,
-		Err:           wantErr,
+
+		Attempt:  3,
+		JobType:  "reports:build",
+		JobKey:   "job-key-adapter-contract",
+		Queue:    "critical",
+		Duration: 42 * time.Millisecond,
+		Time:     wantTime,
+		Err:      wantErr,
 	}
 
 	var (
 		gotContext context.Context
 		gotEvent   Event
 	)
-	adapter := workflowObserverAdapter{
+	adapter := jobObserverAdapter{
 		driver: DriverSQS,
 		resolveQueueName: func(queueName string) string {
 			return "billing_" + queueName
@@ -89,32 +88,31 @@ func TestWorkflowObserverAdapterTranslatesEveryField(t *testing.T) {
 	wantEvent := Event{
 		SchemaVersion: internalEvent.SchemaVersion,
 		EventID:       internalEvent.EventID,
-		Layer:         EventLayerWorkflow,
-		Kind:          EventBatchFailed,
+		Layer:         EventLayerJob,
+		Kind:          EventJobFailed,
 		Driver:        DriverSQS,
 		Queue:         "billing_critical",
 		JobType:       internalEvent.JobType,
 		JobKey:        internalEvent.JobKey,
 		DispatchID:    internalEvent.DispatchID,
 		JobID:         internalEvent.JobID,
-		ChainID:       internalEvent.ChainID,
-		BatchID:       internalEvent.BatchID,
-		Attempt:       internalEvent.Attempt,
-		Duration:      internalEvent.Duration,
-		Err:           internalEvent.Err,
-		Time:          internalEvent.Time,
+
+		Attempt:  internalEvent.Attempt,
+		Duration: internalEvent.Duration,
+		Err:      internalEvent.Err,
+		Time:     internalEvent.Time,
 	}
 	if !reflect.DeepEqual(gotEvent, wantEvent) {
-		t.Fatalf("translated workflow event = %+v, want %+v", gotEvent, wantEvent)
+		t.Fatalf("translated job event = %+v, want %+v", gotEvent, wantEvent)
 	}
 	if gotContext == nil || gotContext.Value(contextKey{}) != "observer-context" {
-		t.Fatalf("observer context = %v, want original workflow context", gotContext)
+		t.Fatalf("observer context = %v, want original job context", gotContext)
 	}
 }
 
-// assertWorkflowEventShape pins the internal adapter input so adding a field
+// assertJobEventShape pins the internal adapter input so adding a field
 // requires an explicit decision about its public projection.
-func assertWorkflowEventShape(t *testing.T) {
+func assertJobEventShape(t *testing.T) {
 	t.Helper()
 	wantFields := []string{
 		"SchemaVersion",
@@ -122,8 +120,7 @@ func assertWorkflowEventShape(t *testing.T) {
 		"Kind",
 		"DispatchID",
 		"JobID",
-		"ChainID",
-		"BatchID",
+
 		"Attempt",
 		"JobType",
 		"JobKey",
@@ -132,13 +129,13 @@ func assertWorkflowEventShape(t *testing.T) {
 		"Time",
 		"Err",
 	}
-	eventType := reflect.TypeOf(workflow.Event{})
+	eventType := reflect.TypeOf(job.Event{})
 	if eventType.NumField() != len(wantFields) {
-		t.Fatalf("workflow.Event fields = %d, want %d; update the public observer adapter contract", eventType.NumField(), len(wantFields))
+		t.Fatalf("job.Event fields = %d, want %d; update the public observer adapter contract", eventType.NumField(), len(wantFields))
 	}
 	for index, wantField := range wantFields {
 		if gotField := eventType.Field(index).Name; gotField != wantField {
-			t.Fatalf("workflow.Event field %d = %s, want %s; update the public observer adapter contract", index, gotField, wantField)
+			t.Fatalf("job.Event field %d = %s, want %s; update the public observer adapter contract", index, gotField, wantField)
 		}
 	}
 }
@@ -168,22 +165,10 @@ func TestEventLayerForKindCoversPublicKinds(t *testing.T) {
 			EventRepublishFailed,
 			EventSettlementFailed,
 		},
-		EventLayerWorkflow: {
+		EventLayerJob: {
 			EventJobStarted,
 			EventJobSucceeded,
 			EventJobFailed,
-			EventChainStarted,
-			EventChainAdvanced,
-			EventChainCompleted,
-			EventChainFailed,
-			EventBatchStarted,
-			EventBatchProgressed,
-			EventBatchCompleted,
-			EventBatchFailed,
-			EventBatchCancelled,
-			EventCallbackStarted,
-			EventCallbackSucceeded,
-			EventCallbackFailed,
 		},
 	}
 
@@ -199,8 +184,8 @@ func TestEventLayerForKindCoversPublicKinds(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 32 {
-		t.Fatalf("covered event kinds = %d, want 32", len(seen))
+	if len(seen) != 20 {
+		t.Fatalf("covered event kinds = %d, want 20", len(seen))
 	}
 	if gotLayer := eventLayerForKind(EventKind("future_queue_fact")); gotLayer != EventLayerQueue {
 		t.Fatalf("unknown event layer = %q, want queue compatibility default", gotLayer)

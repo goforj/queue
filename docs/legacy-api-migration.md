@@ -6,10 +6,10 @@ The root `github.com/goforj/queue` package is the supported application API. Thi
 
 | Removed surface | Replacement |
 | --- | --- |
-| `github.com/goforj/queue/bus` jobs, workflows, middleware, stores, and events | Root `queue` types and methods, with the signature changes below |
+| `github.com/goforj/queue/bus` jobs, middleware, stores, and events | Root `queue` types and methods, with the signature changes below |
 | `github.com/goforj/queue/queuefake.New()` | `queue.NewFake()` |
 | `queue.Config.Observer` | Pass `queue.WithObserver(...)` to the constructor |
-| Root workflow observer aliases | `queue.Observer`, `queue.ObserverFunc`, and `queue.Event` |
+| Root observer aliases | `queue.Observer`, `queue.ObserverFunc`, and `queue.Event` |
 | Redis `ServerLogger` | `DriverBaseConfig.Logger` |
 
 For example, replace observer configuration in the root config:
@@ -21,7 +21,7 @@ q, err := queue.New(
 )
 ```
 
-Workflow builders remain on `*queue.Queue`, so calls such as `Chain`, `Batch`, `Register`, `FindChain`, and `FindBatch` migrate by changing their package-owned job, message, state, and callback types to the root equivalents. `queue.NewFake()` provides the canonical recording fake for direct jobs and workflows.
+`queue.NewFake()` provides the canonical recording fake for direct jobs.
 
 ### Jobs and payload encoding
 
@@ -41,15 +41,9 @@ Root `queue.Job` does not expose the former public `Payload` and `Options` field
 
 ### Fakes
 
-`queue.NewFake()` combines direct and workflow recording, so the former `Queue()` and `Workflow()` accessors are unnecessary. The common assertion methods remain on `*queue.FakeQueue`.
+`queue.NewFake()` records direct dispatches. The common assertion methods remain on `*queue.FakeQueue`.
 
-The removed `Count`, `CountJob`, and `CountOn` helpers have no direct methods. Use `len(fake.Records())`, inspect `fake.Records()`, or use `AssertCount`, `AssertDispatchedTimes`, and `AssertDispatchedOn`. `AssertBatched` now receives the complete `queue.BatchRecord` instead of the former `bus.BatchSpec` projection:
-
-```go
-fake.AssertBatched(t, func(record queue.BatchRecord) bool {
-	return len(record.Jobs) == 2
-})
-```
+The removed `Count`, `CountJob`, and `CountOn` helpers have no direct methods. Use `len(fake.Records())`, inspect `fake.Records()`, or use `AssertCount`, `AssertDispatchedTimes`, and `AssertDispatchedOn`.
 
 ### Raw runtime construction
 
@@ -59,8 +53,8 @@ Applications using that advanced seam must move to a supported root or driver-mo
 
 ## Temporal adapter boundary
 
-The removed `github.com/goforj/queue/bus/driver/temporal` package has no root-package replacement. It adapted a caller-supplied abstract `Engine`; it was not a queue backend and did not provide the queue-backed durability guarantees documented for root workflows.
+The removed `github.com/goforj/queue/bus/driver/temporal` package has no root-package replacement. It adapted a caller-supplied abstract engine; it was not a queue backend.
 
-Applications that used that adapter must integrate their Temporal client or other external workflow engine directly. Applications that need queue-owned chains and batches should use the root `queue.Queue` workflow API and a supported `queue.WorkflowStore`.
+Applications that used that adapter must integrate their workflow engine in application code. Use Queue to dispatch the individual jobs that the application-owned engine assigns to workers. For active Queue v0.4.1 chains, batches, and continuations, follow the [orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover).
 
-The Temporal adapter removal changes source imports and construction only. It does not convert or delete persisted queue jobs or workflow records, change the queue wire protocol, or require a queue rollout migration.
+The ordinary `bus:job` compatibility path remains available during direct-delivery rollout. Queue does not migrate persisted v0.4.1 orchestration state or Temporal history; drain it with v0.4.1 workers before upgrading.

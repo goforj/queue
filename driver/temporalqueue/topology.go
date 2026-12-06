@@ -14,14 +14,13 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// Routing describes the resource's resolved native worker roles.
-// Native starters persist ActivityTaskQueue in application workflow input when using split roles.
+// Routing describes the resource's resolved private job transport worker roles.
 type Routing struct {
 	WorkflowTaskQueue string
 	ActivityTaskQueue string
 }
 
-// WorkerRouting returns the actual SDK task queues without silently rewriting native activity options.
+// WorkerRouting returns the SDK task queues used to schedule and execute ordinary jobs.
 func WorkerRouting(q *queue.Queue) (Routing, error) {
 	b, ok := runtimehook.DriverResource(q).(*backend)
 	if !ok {

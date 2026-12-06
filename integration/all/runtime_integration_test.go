@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -158,23 +156,21 @@ func TestIntegrationQueue_AllBackends(t *testing.T) {
 				_ = q.Shutdown(shutdownCtx)
 			}()
 
-			testQueueWorkflowUniqueScenario(t, q, queueName)
+			testQueueJobUniqueScenario(t, q, queueName)
 
 			if !backend.executes {
-				testQueueWorkflowNullScenario(t, q, queueName)
+				testQueueJobNullScenario(t, q, queueName)
 				return
 			}
 
-			testQueueWorkflowDispatchScenario(t, q, queueName)
-			testQueueWorkflowChainScenario(t, q, queueName)
-			testQueueWorkflowBatchScenario(t, q, queueName)
-			testQueueWorkflowPruneScenario(t, q, queueName)
+			testQueueJobDispatchScenario(t, q, queueName)
+
 		})
 	}
 }
 
-// testQueueWorkflowUniqueScenario exercises logical identity through the normal public facade.
-func testQueueWorkflowUniqueScenario(t *testing.T, q *Queue, queueName string) {
+// testQueueJobUniqueScenario exercises logical identity through the normal public facade.
+func testQueueJobUniqueScenario(t *testing.T, q *Queue, queueName string) {
 	t.Helper()
 
 	type payload struct {
@@ -198,45 +194,22 @@ func testQueueWorkflowUniqueScenario(t *testing.T, q *Queue, queueName string) {
 	}
 }
 
-func testQueueWorkflowNullScenario(t *testing.T, q *Queue, queueName string) {
+func testQueueJobNullScenario(t *testing.T, q *Queue, queueName string) {
 	t.Helper()
 
+	seen := make(chan struct{}, 1)
+	q.Register("queue:null:dispatch", func(context.Context, Message) error { seen <- struct{}{}; return nil })
 	if _, err := q.Dispatch(context.Background(), NewJob("queue:null:dispatch").OnQueue(queueName)); err != nil {
 		t.Fatalf("null scenario: dispatch failed: %v", err)
 	}
-
-	chainID, err := q.Chain(
-		NewJob("queue:null:chain:step1"),
-		NewJob("queue:null:chain:step2"),
-	).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("null scenario: chain dispatch failed: %v", err)
-	}
-	chain, err := q.FindChain(context.Background(), chainID)
-	if err != nil {
-		t.Fatalf("null scenario: find chain failed: %v", err)
-	}
-	if chain.Completed {
-		t.Fatal("null scenario: expected chain to remain incomplete")
-	}
-
-	batchID, err := q.Batch(
-		NewJob("queue:null:batch:step1"),
-		NewJob("queue:null:batch:step2"),
-	).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("null scenario: batch dispatch failed: %v", err)
-	}
-	batch, err := q.FindBatch(context.Background(), batchID)
-	if err != nil {
-		t.Fatalf("null scenario: find batch failed: %v", err)
-	}
-	if batch.Completed {
-		t.Fatal("null scenario: expected batch to remain incomplete")
+	select {
+	case <-seen:
+		t.Fatal("null scenario: handler executed")
+	case <-time.After(100 * time.Millisecond):
 	}
 }
 
-func testQueueWorkflowDispatchScenario(t *testing.T, q *Queue, queueName string) {
+func testQueueJobDispatchScenario(t *testing.T, q *Queue, queueName string) {
 	t.Helper()
 
 	type payload struct {
@@ -276,7 +249,7 @@ func testQueueWorkflowDispatchScenario(t *testing.T, q *Queue, queueName string)
 		if message.SchemaVersion == 0 || message.DispatchID != result.DispatchID || message.JobID == "" {
 			t.Fatalf("dispatch scenario: incomplete correlation message=%+v result=%+v", message, result)
 		}
-		if message.JobType != jobType || message.ChainID != "" || message.BatchID != "" {
+		if message.JobType != jobType {
 			t.Fatalf("dispatch scenario: incorrect direct identity %+v", message)
 		}
 	case <-time.After(20 * time.Second):
@@ -284,119 +257,12 @@ func testQueueWorkflowDispatchScenario(t *testing.T, q *Queue, queueName string)
 	}
 }
 
-func testQueueWorkflowChainScenario(t *testing.T, q *Queue, queueName string) {
-	t.Helper()
-
-	var mu sync.Mutex
-	order := make([]string, 0, 3)
-	appendOrder := func(name string) {
-		mu.Lock()
-		order = append(order, name)
-		mu.Unlock()
-	}
-
-	step1 := uniqueQueueJobType("queue:chain:step1")
-	step2 := uniqueQueueJobType("queue:chain:step2")
-	step3 := uniqueQueueJobType("queue:chain:step3")
-	q.Register(step1, func(context.Context, Message) error { appendOrder("step1"); return nil })
-	q.Register(step2, func(context.Context, Message) error { appendOrder("step2"); return nil })
-	q.Register(step3, func(context.Context, Message) error { appendOrder("step3"); return nil })
-
-	chainID, err := q.Chain(
-		NewJob(step1),
-		NewJob(step2),
-		NewJob(step3),
-	).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("chain scenario: dispatch failed: %v", err)
-	}
-
-	waitForQueueWorkflow(t, 20*time.Second, "chain completed", func() bool {
-		st, err := q.FindChain(context.Background(), chainID)
-		return err == nil && st.Completed
-	})
-
-	mu.Lock()
-	got := append([]string(nil), order...)
-	mu.Unlock()
-	if len(got) != 3 || got[0] != "step1" || got[1] != "step2" || got[2] != "step3" {
-		t.Fatalf("chain scenario: unexpected execution order %v", got)
-	}
+func uniqueQueueJobType(prefix string) string {
+	return fmt.Sprintf("%s:%d", prefix, time.Now().UnixNano())
 }
 
-func testQueueWorkflowBatchScenario(t *testing.T, q *Queue, queueName string) {
-	t.Helper()
-
-	type batchPayload struct {
-		ID int `json:"id"`
-	}
-	var processed atomic.Int32
-	jobType := uniqueQueueJobType("queue:batch:work")
-	q.Register(jobType, func(_ context.Context, j Message) error {
-		var p batchPayload
-		if err := j.Bind(&p); err != nil {
-			return err
-		}
-		processed.Add(1)
-		return nil
-	})
-
-	batchID, err := q.Batch(
-		NewJob(jobType).Payload(batchPayload{ID: 1}),
-		NewJob(jobType).Payload(batchPayload{ID: 2}),
-		NewJob(jobType).Payload(batchPayload{ID: 3}),
-	).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("batch scenario: dispatch failed: %v", err)
-	}
-
-	waitForQueueWorkflow(t, 20*time.Second, "batch completed", func() bool {
-		st, err := q.FindBatch(context.Background(), batchID)
-		return err == nil && st.Completed && st.Processed == 3 && st.Pending == 0
-	})
-
-	if got := processed.Load(); got != 3 {
-		t.Fatalf("batch scenario: expected 3 processed jobs, got %d", got)
-	}
-}
-
-func testQueueWorkflowPruneScenario(t *testing.T, q *Queue, queueName string) {
-	t.Helper()
-
-	stepType := uniqueQueueJobType("queue:prune:step")
-	q.Register(stepType, func(context.Context, Message) error { return nil })
-
-	chainID, err := q.Chain(NewJob(stepType), NewJob(stepType)).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("prune scenario: chain dispatch failed: %v", err)
-	}
-	batchID, err := q.Batch(NewJob(stepType), NewJob(stepType)).OnQueue(queueName).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("prune scenario: batch dispatch failed: %v", err)
-	}
-
-	waitForQueueWorkflow(t, 20*time.Second, "prune chain completed", func() bool {
-		st, err := q.FindChain(context.Background(), chainID)
-		return err == nil && st.Completed
-	})
-	waitForQueueWorkflow(t, 20*time.Second, "prune batch completed", func() bool {
-		st, err := q.FindBatch(context.Background(), batchID)
-		return err == nil && st.Completed
-	})
-
-	if err := q.Prune(context.Background(), time.Now().Add(1*time.Minute)); err != nil {
-		t.Fatalf("prune scenario: prune failed: %v", err)
-	}
-
-	if _, err := q.FindChain(context.Background(), chainID); !errors.Is(err, ErrWorkflowNotFound) {
-		t.Fatalf("prune scenario: expected chain not found after prune, got %v", err)
-	}
-	if _, err := q.FindBatch(context.Background(), batchID); !errors.Is(err, ErrWorkflowNotFound) {
-		t.Fatalf("prune scenario: expected batch not found after prune, got %v", err)
-	}
-}
-
-func waitForQueueWorkflow(t *testing.T, timeout time.Duration, label string, ready func() bool) {
+// waitForQueueJob waits for observable worker effects.
+func waitForQueueJob(t *testing.T, timeout time.Duration, label string, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for {
@@ -408,8 +274,4 @@ func waitForQueueWorkflow(t *testing.T, timeout time.Duration, label string, rea
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-}
-
-func uniqueQueueJobType(prefix string) string {
-	return fmt.Sprintf("%s:%d", prefix, time.Now().UnixNano())
 }

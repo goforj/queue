@@ -74,8 +74,6 @@ func (b *backend) reconcileWorkflow(ctx context.Context, id, run, kind string, i
 	switch input.(type) {
 	case delivery:
 		actual = &delivery{}
-	case workflowDefinition:
-		actual = &workflowDefinition{}
 	default:
 		return errors.New("unsupported Temporal acceptance protocol")
 	}

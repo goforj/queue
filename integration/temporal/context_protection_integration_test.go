@@ -3,7 +3,6 @@
 package temporal
 
 import (
-	"bytes"
 	"context"
 	"crypto/cipher"
 	"errors"
@@ -17,15 +16,11 @@ import (
 	"github.com/goforj/queue/driver/temporalqueue"
 	"github.com/goforj/queue/queueconfig"
 	"go.temporal.io/api/common/v1"
-	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/taskqueue/v1"
 	"go.temporal.io/api/workflowservice/v1"
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/worker"
-	"go.temporal.io/sdk/workflow"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
@@ -110,7 +105,7 @@ func (*contextFixtureConverter) DecodingLimits() temporalqueue.SerializationLimi
 // MaxEncodedOverhead reserves protobuf metadata, nonce and authentication tag bytes.
 func (*contextFixtureConverter) MaxEncodedOverhead() int { return 256 }
 
-// ValidateProtectedPayload rejects absent or plaintext native failure attributes before decoding.
+// ValidateProtectedPayload rejects absent or plaintext failure attributes before decoding.
 func (c *contextFixtureConverter) ValidateProtectedPayload(payload *common.Payload) error {
 	if c.keys.unavailable.Load() {
 		return temporalqueue.ErrAdapterUnavailable
@@ -121,7 +116,7 @@ func (c *contextFixtureConverter) ValidateProtectedPayload(payload *common.Paylo
 	return nil
 }
 
-// WithSerializationContext binds both native and portable SDK paths to the same namespace and workflow authority.
+// WithSerializationContext binds SDK payloads to the same namespace and workflow authority.
 func (c *contextFixtureConverter) WithSerializationContext(ctx converter.SerializationContext) converter.DataConverter {
 	var namespace, id string
 	switch ctx := ctx.(type) {
@@ -137,15 +132,7 @@ func (c *contextFixtureConverter) WithSerializationContext(ctx converter.Seriali
 	return &contextFixtureConverter{keys: c.keys, DataConverter: converter.NewCodecDataConverter(converter.GetDefaultDataConverter(), &contextFixtureCodec{keys: c.keys, aad: aad})}
 }
 
-// contextEchoWorkflow retains native typed activity and workflow results under the configured authenticated converter.
-func contextEchoWorkflow(ctx workflow.Context, input string) (string, error) {
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Second})
-	var value string
-	err := workflow.ExecuteActivity(ctx, "context-echo", input).Get(ctx, &value)
-	return value, err
-}
-
-// TestTemporalDriverContextBoundProtection qualifies authenticated context, rotation, availability and native pre-entry rejection.
+// TestTemporalDriverContextBoundProtection qualifies authenticated context, rotation, availability and pre-entry rejection.
 func TestTemporalDriverContextBoundProtection(t *testing.T) {
 	requireTemporalServer(t)
 	keys := &contextFixtureKeys{keys: map[byte]cipher.AEAD{1: newProtectedTestCodec(t, 1).aead, 2: newProtectedTestCodec(t, 2).aead}}
@@ -158,37 +145,29 @@ func TestTemporalDriverContextBoundProtection(t *testing.T) {
 	}
 	name := fmt.Sprintf("driver-context-%d", time.Now().UnixNano())
 	logger := &secretLogger{}
-	var nativeCalls atomic.Int32
-	q, err := temporalqueue.NewWithConfig(temporalqueue.Config{DriverBaseConfig: queueconfig.DriverBaseConfig{DefaultQueue: name}, ClientOptions: client.Options{HostPort: temporalAddress, DataConverter: dc, FailureConverter: failures, Logger: logger}, DefaultActivityTimeout: 5 * time.Second, ShutdownTimeout: time.Second, Register: func(r worker.Registry) error {
-		r.RegisterWorkflow(contextEchoWorkflow)
-		r.RegisterActivityWithOptions(func(_ context.Context, input string) (string, error) { nativeCalls.Add(1); return input, nil }, activity.RegisterOptions{Name: "context-echo"})
-		return nil
-	}})
+	q, err := temporalqueue.NewWithConfig(temporalqueue.Config{DriverBaseConfig: queueconfig.DriverBaseConfig{DefaultQueue: name}, ClientOptions: client.Options{HostPort: temporalAddress, DataConverter: dc, FailureConverter: failures, Logger: logger}, DefaultActivityTimeout: 5 * time.Second, ShutdownTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer q.Shutdown(context.Background())
 	const secret = "synthetic-context-private-value-792513"
+	var calls atomic.Int32
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	q.Register("business", func(_ context.Context, m queue.Message) error {
 		if string(m.PayloadBytes()) != secret {
 			t.Error("context-bound business input lost")
 		}
+		calls.Add(1)
 		close(entered)
 		<-release
-		return nil
-	})
-	q.Register("hook", func(_ context.Context, m queue.Message) error {
-		if string(m.PayloadBytes()) != secret {
-			t.Error("context-bound hook input lost")
-		}
 		return nil
 	})
 	if err := q.StartWorkers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	id, err := queue.Continue(q.Chain(queue.NewJob("business").Payload([]byte(secret)))).OnCompletion(queue.NewJob("hook").Payload([]byte(secret))).Dispatch(t.Context())
+	result, err := q.Dispatch(t.Context(), queue.NewJob("business").Payload([]byte(secret)))
+	id := result.DispatchID
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,69 +182,35 @@ func TestTemporalDriverContextBoundProtection(t *testing.T) {
 	if err := sdk.GetWorkflow(t.Context(), id, "").Get(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	state, err := q.FindChain(t.Context(), id)
-	if err != nil || !state.Completed || !bytes.Equal(state.Nodes[0].Job.Payload, []byte(secret)) {
-		t.Fatalf("rotated retained state %+v %v", state, err)
-	}
-	outcomes, err := q.FindContinuations(t.Context(), id)
-	if err != nil || len(outcomes) != 1 || outcomes[0].Status != "succeeded" {
-		t.Fatalf("rotated continuation %+v %v", outcomes, err)
-	}
 	keys.unavailable.Store(true)
-	_, readErr := q.FindChain(t.Context(), id)
-	var application *temporal.ApplicationError
-	if !errors.As(readErr, &application) || application.Type() != "goforj.adapter-unavailable.v1" || application.NonRetryable() {
-		t.Fatalf("key outage lost availability category: %v", readErr)
+	_, unavailableErr := q.Dispatch(t.Context(), queue.NewJob("business").Payload([]byte(secret)))
+	if unavailableErr == nil {
+		t.Fatal("key outage accepted dispatch")
 	}
 	keys.unavailable.Store(false)
-	if state, err := q.FindChain(t.Context(), id); err != nil || !state.Completed {
-		t.Fatalf("key recovery failed %+v %v", state, err)
+	if err := sdk.GetWorkflow(t.Context(), id, "").Get(t.Context(), nil); err != nil {
+		t.Fatal("key recovery failed", err)
 	}
-	nativeID := name + "-native"
-	run, err := sdk.ExecuteWorkflow(t.Context(), client.StartWorkflowOptions{ID: nativeID, TaskQueue: name}, contextEchoWorkflow, secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result string
-	if err := run.Get(t.Context(), &result); err != nil || result != secret {
-		t.Fatalf("context-bound native result %q %v", result, err)
-	}
-	replay, err := temporalqueue.NewWorkflowReplayer(q)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := replay.ReplayWorkflowExecution(t.Context(), sdk.WorkflowService(), nil, "default", workflow.Execution{ID: id}); err != nil {
-		t.Fatal("context-bound portable replay", err)
-	}
-	if err := replay.ReplayWorkflowExecution(t.Context(), sdk.WorkflowService(), nil, "default", workflow.Execution{ID: nativeID, RunID: run.GetRunID()}); err != nil {
-		t.Fatal("context-bound native replay", err)
-	}
-	iterator := sdk.GetWorkflowHistory(t.Context(), nativeID, run.GetRunID(), false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-	first, err := iterator.Next()
-	if err != nil {
-		t.Fatal(err)
-	}
-	copied := first.GetWorkflowExecutionStartedEventAttributes().Input
-	wrongID := nativeID + "-wrong-aad"
-	_, err = sdk.WorkflowService().StartWorkflowExecution(t.Context(), &workflowservice.StartWorkflowExecutionRequest{Namespace: "default", WorkflowId: wrongID, WorkflowType: &common.WorkflowType{Name: "contextEchoWorkflow"}, TaskQueue: &taskqueue.TaskQueue{Name: name}, Input: copied, RequestId: wrongID, WorkflowExecutionTimeout: durationpb.New(10 * time.Second), RetryPolicy: &common.RetryPolicy{MaximumAttempts: 3, InitialInterval: durationpb.New(time.Second)}})
+	recorded := readRoutingHistory(t, t.Context(), sdk, id, "")
+	start := recorded.Events[0].GetWorkflowExecutionStartedEventAttributes()
+	wrongID := id + "-wrong-aad"
+	_, err = sdk.WorkflowService().StartWorkflowExecution(t.Context(), &workflowservice.StartWorkflowExecutionRequest{
+		Namespace: "default", WorkflowId: wrongID, WorkflowType: start.WorkflowType,
+		TaskQueue: &taskqueue.TaskQueue{Name: name}, Input: start.Input, RequestId: wrongID,
+		WorkflowExecutionTimeout: durationpb.New(10 * time.Second),
+		RetryPolicy:              &common.RetryPolicy{MaximumAttempts: 3, InitialInterval: durationpb.New(time.Second)},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = sdk.GetWorkflow(t.Context(), wrongID, "").Get(t.Context(), nil)
+	var application *temporal.ApplicationError
 	if !errors.As(err, &application) || !application.NonRetryable() {
-		t.Fatalf("malformed context input did not close terminally: %v", err)
+		t.Fatalf("copied job input did not close terminally: %v", err)
 	}
-	description, err := sdk.DescribeWorkflowExecution(t.Context(), wrongID, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wrongHistory := sdk.GetWorkflowHistory(t.Context(), wrongID, description.WorkflowExecutionInfo.Execution.RunId, false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-	start, err := wrongHistory.Next()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if start.GetWorkflowExecutionStartedEventAttributes().Attempt != 1 || nativeCalls.Load() != 1 {
-		t.Fatalf("malformed native input reached retries or handler: attempt=%d calls=%d", start.GetWorkflowExecutionStartedEventAttributes().Attempt, nativeCalls.Load())
+	wrongHistory := readRoutingHistory(t, t.Context(), sdk, wrongID, "")
+	if attempt := wrongHistory.Events[0].GetWorkflowExecutionStartedEventAttributes().Attempt; attempt != 1 || calls.Load() != 1 {
+		t.Fatalf("copied job input reached retries or handler: attempt=%d calls=%d", attempt, calls.Load())
 	}
 	logger.mu.Lock()
 	defer logger.mu.Unlock()

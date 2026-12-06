@@ -15,7 +15,7 @@ type DispatchRecord struct {
 	Queue string
 }
 
-// FakeQueue is the concurrency-safe queue and workflow fake for tests.
+// FakeQueue is the concurrency-safe queue fake for tests.
 // @group Testing
 type FakeQueue struct {
 	state *fakeQueueState
@@ -24,15 +24,11 @@ type FakeQueue struct {
 // fakeQueueState owns every mutable projection shared by fake views and compatibility handles.
 type fakeQueueState struct {
 	defaultQueue string
-	// workflowOps prevents Reset or Prune from splitting one engine dispatch
-	// across state generations or intermediate terminal transitions.
-	workflowOps sync.RWMutex
-	mu          sync.RWMutex
-	records     []DispatchRecord
-	workflow    *fakeWorkflowRecorder
+	mu           sync.RWMutex
+	records      []DispatchRecord
 }
 
-// NewFake creates the canonical fake for direct and workflow tests.
+// NewFake creates the canonical fake for job tests.
 // @group Testing
 //
 // Example: fake queue assertions
@@ -53,7 +49,6 @@ func NewFake() *FakeQueue {
 			records:      make([]DispatchRecord, 0),
 		},
 	}
-	fake.state.workflow = newFakeWorkflowRecorder(fake)
 	return fake
 }
 
@@ -170,25 +165,19 @@ func (f *FakeQueue) Ready(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// BusRegister satisfies the internal orchestration runtime adapter.
+// BusRegister satisfies the internal job runtime adapter.
 // @group Testing
 func (f *FakeQueue) BusRegister(string, busruntime.Handler) {}
 
-// BusDispatch satisfies the internal orchestration runtime adapter.
+// BusDispatch satisfies the internal job runtime adapter.
 // @group Testing
 func (f *FakeQueue) BusDispatch(ctx context.Context, jobType string, payload []byte, opts busruntime.JobOptions) error {
 	job := fakeBusJob(jobType, payload, opts, true)
-	if fakeWorkflowDeliverySuppressed(ctx, jobType) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return job.validate()
-	}
 	return f.Dispatch(ctx, job)
 }
 
 // BusDispatchDirect records the application job and its correlation metadata
-// without introducing the legacy workflow envelope.
+// without introducing the legacy job envelope.
 // @group Testing
 func (f *FakeQueue) BusDispatchDirect(ctx context.Context, jobType string, payload []byte, metadata busruntime.DeliveryMetadata, opts busruntime.JobOptions) error {
 	job := DriverWithMetadata(fakeBusJob(jobType, payload, opts, false), metadata)
@@ -196,7 +185,7 @@ func (f *FakeQueue) BusDispatchDirect(ctx context.Context, jobType string, paylo
 }
 
 // fakeBusJob mirrors the production runtime adapter so explicit retry zero and
-// workflow identity retain their delivery meaning in tests.
+// logical identity retain their delivery meaning in tests.
 func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, legacyIdentity bool) Job {
 	job := NewJob(jobType).Payload(payload)
 	if opts.Queue != "" {
@@ -222,7 +211,7 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 	return job
 }
 
-// Reset clears direct dispatches and all workflow records through every fake view.
+// Reset clears recorded dispatches.
 // @group Testing
 //
 // Example: reset records
@@ -235,16 +224,12 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 //	// 1
 //	// 0
 func (f *FakeQueue) Reset() {
-	f.state.workflowOps.Lock()
-	defer f.state.workflowOps.Unlock()
 	f.state.mu.Lock()
 	f.state.records = nil
-	f.state.workflow.resetLocked()
 	f.state.mu.Unlock()
 }
 
 // Records returns isolated records for accepted direct dispatches.
-// Chain and batch creation is available through ChainRecords and BatchRecords.
 // @group Testing
 //
 // Example: read records
@@ -377,8 +362,8 @@ func (f *FakeQueue) AssertNotDispatched(t testing.TB, jobType string) {
 // cloneFakeJob isolates the mutable payload and option pointers exposed by
 // driver helpers so inspection cannot rewrite previously accepted evidence.
 func cloneFakeJob(job Job) Job {
-	job.payload = cloneWorkflowPayload(job.payload)
-	job.options.logicalPayload = cloneWorkflowPayload(job.options.logicalPayload)
+	job.payload = cloneJobPayload(job.payload)
+	job.options.logicalPayload = cloneJobPayload(job.options.logicalPayload)
 	if job.options.timeout != nil {
 		value := *job.options.timeout
 		job.options.timeout = &value

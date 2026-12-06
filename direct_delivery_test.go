@@ -106,7 +106,7 @@ func TestQueueDirectDeliveryPreservesRawHandlerPayload(t *testing.T) {
 }
 
 // TestQueueDirectDeliveryReservedTypesUseLegacyEnvelope prevents application
-// names from replacing the frozen workflow protocol handlers.
+// names from replacing the retained legacy job handler.
 func TestQueueDirectDeliveryReservedTypesUseLegacyEnvelope(t *testing.T) {
 	for _, jobType := range []string{"bus:job", "bus:chain:node", "bus:batch:job", "bus:callback"} {
 		t.Run(jobType, func(t *testing.T) {

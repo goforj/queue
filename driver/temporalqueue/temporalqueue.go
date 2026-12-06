@@ -17,10 +17,9 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// Config configures one Temporal resource with combined or split worker roles.
-// Native workflow/update interceptors can remain in the SDK's process-wide cache
-// after shutdown. Dependencies captured across SDK workflow yields must remain
-// valid for that cache lifetime; resource-owned application I/O belongs in activities.
+// Config configures durable ordinary job transport with combined or split worker roles.
+// SDK workflow interceptors can remain cached after shutdown, so captured
+// dependencies must remain valid for the SDK cache lifetime.
 type Config struct {
 	queueconfig.DriverBaseConfig
 	ClientOptions          client.Options
@@ -30,7 +29,6 @@ type Config struct {
 	ActivityTaskQueue      string
 	WorkflowWorkerOptions  worker.Options
 	ActivityWorkerOptions  worker.Options
-	Register               func(worker.Registry) error
 	DefaultActivityTimeout time.Duration
 	ShutdownTimeout        time.Duration
 	SerializationLimits    SerializationLimits
@@ -92,15 +90,12 @@ func NewWithConfig(cfg Config, opts ...queue.Option) (*queue.Queue, error) {
 		b.taskQueue = "default"
 	}
 	descriptor := runtimehook.Descriptor{
-		Backend: b, WorkflowMode: runtimehook.WorkflowNative,
+		Backend:           b,
 		TranslateJobError: translateQueueError, PanicJobError: translateQueuePanic,
 		ValidateSettings: validateSettings,
-		NewLifecycle: func(binding *runtimehook.WorkflowBinding) (runtimehook.DriverLifecycle, error) {
+		NewLifecycle: func(binding *runtimehook.Binding) (runtimehook.DriverLifecycle, error) {
 			b.binding = binding
 			return b, nil
-		},
-		NewCoordinator: func(binding *runtimehook.WorkflowBinding) (runtimehook.NativeCoordinator, error) {
-			return &coordinator{backend: b, binding: binding}, nil
 		},
 	}
 	q, err := driverbridge.NewQueue(queue.Config{Driver: queue.DriverTemporal, DefaultQueue: cfg.DefaultQueue, Logger: cfg.Logger}, driverbridge.NewObserverSink(cfg.Observer), descriptor, opts...)
@@ -124,28 +119,24 @@ func validateSettings(settings runtimehook.Settings) error {
 	if settings.WorkersSupplied && settings.Workers < 1 {
 		return errors.New("Temporal worker capacity must be positive")
 	}
-	if settings.StoreSupplied || settings.ClockSupplied || settings.LegacyEnvelopeSupplied || settings.ResourceIDSupplied {
-		return errors.New("Temporal owns workflow state, workflow time and direct delivery protocol")
+	if settings.ClockSupplied || settings.LegacyEnvelopeSupplied {
+		return errors.New("Temporal owns job time and direct delivery protocol")
 	}
 	return nil
 }
 
-// backend binds ordinary delivery, native registrations and one physical lifecycle.
+// backend binds ordinary delivery and one physical worker lifecycle.
 type backend struct {
-	planOnce      sync.Once
-	nativePlan    *registrationPlan
-	planErr       error
 	cfg           Config
 	taskQueue     string
 	workflowQueue string
 	activityQueue string
 	clientBinding *ClientBinding
 	owned         bool
-	binding       *runtimehook.WorkflowBinding
+	binding       *runtimehook.Binding
 	gate          *admission
 	entry         *admission
 	mu            sync.Mutex
-	nativeNames   []string
 	handlers      map[string]queue.Handler
 	workers       int
 	configErr     error
@@ -167,7 +158,7 @@ type backend struct {
 }
 
 // Binding returns the root-selected resource identity.
-func (b *backend) Binding() *runtimehook.WorkflowBinding { return b.binding }
+func (b *backend) Binding() *runtimehook.Binding { return b.binding }
 
 // Driver identifies this optional integration without adding SDK types to queue.
 func (b *backend) Driver() queue.Driver { return queue.DriverTemporal }
@@ -229,7 +220,7 @@ func (b *backend) Ready(ctx context.Context) error {
 	return nil
 }
 
-// StartWorkers freezes native registrations before starting either poller.
+// StartWorkers starts the private job transport workers once.
 func (b *backend) StartWorkers(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -286,7 +277,7 @@ func (b *backend) startOperation() {
 	err = b.startWorker(ctx)
 }
 
-// startWorker freezes native registrations before starting either poller.
+// startWorker binds the private job transport protocol before starting either poller.
 func (b *backend) startWorker(ctx context.Context) (err error) {
 	release, err := b.entry.enter()
 	if err != nil {
@@ -362,7 +353,7 @@ func (b *backend) DrainWorkers(ctx context.Context) error {
 }
 
 // Shutdown joins owned workers and admitted resource callbacks before closing owned clients.
-// SDK-cached workflow/update coroutines and their deferred tracing cleanup remain
+// SDK-cached workflow coroutines and their deferred tracing cleanup remain
 // application-owned and do not delay resource shutdown.
 func (b *backend) Shutdown(ctx context.Context) error {
 	if ctx == nil {
@@ -411,21 +402,6 @@ func Client(q *queue.Queue) (client.Client, error) {
 		return nil, errors.New("queue is not a Temporal resource")
 	}
 	return b.clientBinding.Client(), nil
-}
-
-// RegistrationFingerprint returns the current native and logical handler catalog digest.
-func RegistrationFingerprint(q *queue.Queue) (string, error) {
-	b, ok := runtimehook.DriverResource(q).(*backend)
-	if !ok {
-		return "", errors.New("queue is not a Temporal resource")
-	}
-	b.mu.Lock()
-	ready := b.worker != nil && !b.starting && b.startErr == nil
-	b.mu.Unlock()
-	if !ready {
-		return "", errors.New("Temporal registration catalog is not finalized")
-	}
-	return b.RegistrationFingerprint(), nil
 }
 
 // workerClientOptions shares existing connection authentication without reapplying SDK credentials or replacing its trust policy.

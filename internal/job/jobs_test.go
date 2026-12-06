@@ -37,7 +37,7 @@ func TestJobsRunBeforeCoordinatorExists(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(transport.handlers) != 1 || transport.handlers[internalJob] == nil {
+			if len(transport.handlers) != 1 || transport.handlers[DirectDeliveryType] == nil {
 				t.Fatalf("shared execution installed workflow routes: %v", reflect.ValueOf(transport.handlers).MapKeys())
 			}
 			// Configuration owns its slice even if the caller reuses the input.

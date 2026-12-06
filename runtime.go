@@ -10,7 +10,6 @@ import (
 	"github.com/goforj/queue/busruntime"
 	"github.com/goforj/queue/internal/job"
 	"github.com/goforj/queue/internal/runtimehook"
-	"github.com/goforj/queue/internal/workflow"
 )
 
 // Permanent marks an error as terminal so workers do not spend the remaining application retry budget on it.
@@ -25,7 +24,7 @@ func IsPermanent(err error) bool {
 	return busruntime.IsPermanent(err)
 }
 
-// Option configures the high-level queue and workflow runtime.
+// Option configures the high-level queue runtime.
 // @group Queue
 type Option func(*runtimeOptions)
 
@@ -33,10 +32,6 @@ type Option func(*runtimeOptions)
 // driver capability checks need not interpret opaque option functions.
 type runtimeOptions struct {
 	contextPropagator       ContextPropagator
-	resourceIDSupplied      bool
-	resourceID              string
-	store                   WorkflowStore
-	storeSupplied           bool
 	clock                   func() time.Time
 	clockSupplied           bool
 	middlewares             []Middleware
@@ -60,7 +55,7 @@ func (o *runtimeOptions) apply(opts []Option) {
 	}
 }
 
-// WithObserver installs one observer for queue, worker, and workflow lifecycle events.
+// WithObserver installs one observer for queue and worker lifecycle events.
 // @group Queue
 //
 // Example: observe all queue activity
@@ -87,30 +82,10 @@ func WithObserver(observer Observer) Option {
 	}
 }
 
-// WithStore overrides the workflow orchestration store.
+// WithClock overrides the job runtime clock.
 // @group Queue
 //
-// Example: workflow store
-//
-//	var store queue.WorkflowStore
-//	q, err := queue.New(queue.Config{Driver: queue.DriverSync}, queue.WithStore(store))
-//	if err != nil {
-//		return
-//	}
-//	_ = q
-func WithStore(store WorkflowStore) Option {
-	return func(o *runtimeOptions) {
-		o.storeSupplied = true
-		if store != nil {
-			o.store = store
-		}
-	}
-}
-
-// WithClock overrides the workflow runtime clock.
-// @group Queue
-//
-// Example: workflow clock
+// Example: job clock
 //
 //	q, err := queue.New(
 //		queue.Config{Driver: queue.DriverSync},
@@ -129,7 +104,7 @@ func WithClock(clock func() time.Time) Option {
 	}
 }
 
-// WithMiddleware appends queue workflow middleware.
+// WithMiddleware appends queue job middleware.
 // @group Queue
 //
 // Example: middleware
@@ -210,18 +185,16 @@ func WithLegacyDirectEnvelope() Option {
 }
 
 // Queue is the high-level user-facing queue API.
-// It composes shared job execution with the internal workflow coordinator.
+// It owns job execution and the selected driver lifecycle.
 // @group Queue
 type Queue struct {
 	q                    queueRuntime
 	jobs                 *job.Jobs
-	b                    workflow.Engine
-	workflowMode         runtimehook.WorkflowMode
 	lifecycle            runtimehook.DriverLifecycle
 	legacyDirectEnvelope bool
 }
 
-// newHighLevelQueue constructs the selected physical runtime before attaching shared execution and coordination.
+// newHighLevelQueue constructs the selected physical runtime before attaching shared job execution.
 func newHighLevelQueue(cfg Config, opts ...Option) (*Queue, error) {
 	q, err := newRuntime(cfg)
 	if err != nil {
@@ -230,14 +203,14 @@ func newHighLevelQueue(cfg Config, opts ...Option) (*Queue, error) {
 	return newQueueFromRuntime(q, opts...)
 }
 
-// newQueueFromRuntime parses options once so execution and coordination share typed configuration.
+// newQueueFromRuntime parses options once so job execution uses typed configuration.
 func newQueueFromRuntime(q queueRuntime, opts ...Option) (*Queue, error) {
 	var ro runtimeOptions
 	ro.apply(opts)
-	return newQueueWithDescriptor(q, ro, runtimehook.Descriptor{WorkflowMode: runtimehook.WorkflowBuiltIn})
+	return newQueueWithDescriptor(q, ro, runtimehook.Descriptor{})
 }
 
-// newQueueWithDescriptor selects one coordinator after shared execution is configured.
+// newQueueWithDescriptor configures shared execution and driver lifecycle.
 func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtimehook.Descriptor) (*Queue, error) {
 	switch runtime := q.(type) {
 	case *nativeQueueRuntime:
@@ -252,7 +225,7 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 	if ro.handlerContextDecorator != nil && q != nil {
 		q.setHandlerContextDecorator(ro.handlerContextDecorator)
 	}
-	var jobObserver workflow.Observer
+	var jobObserver job.Observer
 	if observer != nil {
 		driver := Driver("")
 		resolveQueueName := func(queueName string) string {
@@ -267,7 +240,7 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 				return q.physicalQueueNameOrDefault(queueName)
 			}
 		}
-		jobObserver = workflowObserverAdapter{
+		jobObserver = jobObserverAdapter{
 			driver:           driver,
 			resolveQueueName: resolveQueueName,
 			observer:         observer,
@@ -278,12 +251,12 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 		TranslateError:    descriptor.TranslateJobError, PanicError: descriptor.PanicJobError,
 		Clock:       ro.clock,
 		Observer:    jobObserver,
-		Middlewares: middlewaresToWorkflow(ro.middlewares),
+		Middlewares: middlewaresToJob(ro.middlewares),
 	})
 	if err != nil {
 		return nil, err
 	}
-	binding := runtimehook.NewWorkflowBinding(q, jobs, string(q.Driver()))
+	binding := runtimehook.NewBinding(q, jobs, string(q.Driver()))
 	var lifecycle runtimehook.DriverLifecycle
 	if descriptor.NewLifecycle != nil {
 		lifecycle, err = descriptor.NewLifecycle(binding)
@@ -300,28 +273,10 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 			return nil, err
 		}
 	}
-	var coordinator workflow.Engine
-	switch descriptor.WorkflowMode {
-	case runtimehook.WorkflowBuiltIn:
-		coordinator = workflow.NewCoordinator(jobs, workflow.WithStore(workflowStoreFromRoot(ro.store)), workflow.WithContinuationResource(ro.resourceID), workflow.WithContinuationQueue(q.physicalQueueNameOrDefault("")))
-	case runtimehook.WorkflowNative:
-		native, err := descriptor.NewCoordinator(binding)
-		if err != nil {
-			return nil, err
-		}
-		if native == nil || native.Binding() != binding {
-			return nil, fmt.Errorf("native workflow coordinator does not belong to the selected runtime and executor")
-		}
-		coordinator = native
-	case runtimehook.WorkflowUnsupported:
-		// No built-in routes or state may be installed for an unsupported driver.
-	default:
-		return nil, fmt.Errorf("invalid workflow mode %q", descriptor.WorkflowMode)
-	}
-	return &Queue{q: q, jobs: jobs, b: coordinator, workflowMode: descriptor.WorkflowMode, lifecycle: lifecycle, legacyDirectEnvelope: ro.legacyDirectEnvelope}, nil
+	return &Queue{q: q, jobs: jobs, lifecycle: lifecycle, legacyDirectEnvelope: ro.legacyDirectEnvelope}, nil
 }
 
-// attachRuntimeObserver composes constructor and option observers before the workflow runtime is built so every layer shares one sink.
+// attachRuntimeObserver composes constructor and option observers before the job executor is built so every layer shares one sink.
 func attachRuntimeObserver(q queueRuntime, observer Observer) Observer {
 	switch runtime := q.(type) {
 	case *nativeQueueRuntime:
@@ -335,14 +290,14 @@ func attachRuntimeObserver(q queueRuntime, observer Observer) Observer {
 	}
 }
 
-type workflowObserverAdapter struct {
+type jobObserverAdapter struct {
 	driver           Driver
 	resolveQueueName func(string) string
 	observer         Observer
 }
 
-// Observe converts workflow facts into the canonical event envelope without exposing the internal engine model to applications.
-func (a workflowObserverAdapter) Observe(ctx context.Context, event workflow.Event) {
+// Observe converts job facts into the canonical event envelope without exposing the internal engine model to applications.
+func (a jobObserverAdapter) Observe(ctx context.Context, event job.Event) {
 	queueName := PhysicalQueueName("default", event.Queue)
 	if a.resolveQueueName != nil {
 		queueName = a.resolveQueueName(event.Queue)
@@ -358,8 +313,6 @@ func (a workflowObserverAdapter) Observe(ctx context.Context, event workflow.Eve
 		JobKey:        event.JobKey,
 		DispatchID:    event.DispatchID,
 		JobID:         event.JobID,
-		ChainID:       event.ChainID,
-		BatchID:       event.BatchID,
 		Attempt:       event.Attempt,
 		Duration:      event.Duration,
 		Err:           event.Err,
@@ -433,8 +386,8 @@ func (r *Queue) Register(jobType string, handler func(context.Context, Message) 
 	if r == nil || handler == nil {
 		return
 	}
-	r.jobs.Register(jobType, func(ctx context.Context, message workflow.Context) error {
-		return handler(ctx, messageFromWorkflow(message))
+	r.jobs.Register(jobType, func(ctx context.Context, message job.Context) error {
+		return handler(ctx, messageFromJob(message))
 	})
 }
 
@@ -502,112 +455,47 @@ func (r *Queue) Dispatch(ctx context.Context, job Job) (DispatchResult, error) {
 		ctx = context.Background()
 	}
 	if r.legacyDirectEnvelope {
-		legacy, legacyErr := toWorkflowJob(job)
+		legacy, legacyErr := toLegacyJob(job)
 		if legacyErr != nil {
 			return DispatchResult{}, legacyErr
 		}
 		result, dispatchErr := r.jobs.Dispatch(ctx, legacy)
-		return dispatchResultFromWorkflow(result), dispatchErr
+		return dispatchResultFromJob(result), dispatchErr
 	}
-	bj, err := toDirectWorkflowJob(job)
+	bj, err := toDirectJob(job)
 	if err != nil {
 		return DispatchResult{}, err
 	}
 	result, err := r.jobs.DispatchDirect(ctx, bj)
-	return dispatchResultFromWorkflow(result), err
+	return dispatchResultFromJob(result), err
 }
 
-// toDirectWorkflowJob freezes the canonical root job as exact application
-// bytes, avoiding the legacy workflow payload marshaling boundary.
-func toDirectWorkflowJob(job Job) (workflow.StoredJob, error) {
-	if err := job.validate(); err != nil {
-		return workflow.StoredJob{}, err
+// toDirectJob freezes the canonical root job as exact application
+// bytes, avoiding the legacy envelope payload marshaling boundary.
+func toDirectJob(input Job) (job.StoredJob, error) {
+	if err := input.validate(); err != nil {
+		return job.StoredJob{}, err
 	}
 	var timeout time.Duration
-	if job.options.timeout != nil {
-		timeout = *job.options.timeout
+	if input.options.timeout != nil {
+		timeout = *input.options.timeout
 	}
 	var backoff time.Duration
-	if job.options.backoff != nil {
-		backoff = *job.options.backoff
+	if input.options.backoff != nil {
+		backoff = *input.options.backoff
 	}
-	return workflow.StoredJob{
-		Type:    job.Type,
-		Payload: job.PayloadBytes(),
-		Options: workflow.JobOptions{
-			Queue:     job.options.queueName,
-			Delay:     job.options.delay,
+	return job.StoredJob{
+		Type:    input.Type,
+		Payload: input.PayloadBytes(),
+		Options: job.JobOptions{
+			Queue:     input.options.queueName,
+			Delay:     input.options.delay,
 			Timeout:   timeout,
-			Retry:     optionInt(job.options.maxRetry),
+			Retry:     optionInt(input.options.maxRetry),
 			Backoff:   backoff,
-			UniqueFor: job.options.uniqueTTL,
+			UniqueFor: input.options.uniqueTTL,
 		},
 	}, nil
-}
-
-// Chain creates a chain builder for sequential workflow execution.
-// @group Queue
-//
-// Example: chain
-//
-//	q, err := queue.NewSync()
-//	if err != nil {
-//		return
-//	}
-//	q.Register("first", func(ctx context.Context, m queue.Message) error { return nil })
-//	q.Register("second", func(ctx context.Context, m queue.Message) error { return nil })
-//	if err := q.StartWorkers(context.Background()); err != nil {
-//		return
-//	}
-//	defer q.Shutdown(context.Background())
-//	_, _ = q.Chain(
-//		queue.NewJob("first"),
-//		queue.NewJob("second"),
-//	).OnQueue("default").Dispatch(context.Background())
-func (r *Queue) Chain(jobs ...Job) ChainBuilder {
-	if r == nil {
-		return &chainBuilderAdapter{}
-	}
-	if r.workflowMode == runtimehook.WorkflowUnsupported {
-		return &chainBuilderAdapter{err: r.unsupportedWorkflow("chain")}
-	}
-	workflowJobs, err := toWorkflowJobs(jobs)
-	if err != nil {
-		return &chainBuilderAdapter{err: err}
-	}
-	return &chainBuilderAdapter{inner: r.b.Chain(workflowJobs...)}
-}
-
-// Batch creates a batch builder for fan-out workflow execution.
-// @group Queue
-//
-// Example: batch
-//
-//	q, err := queue.NewSync()
-//	if err != nil {
-//		return
-//	}
-//	q.Register("emails:send", func(ctx context.Context, m queue.Message) error { return nil })
-//	if err := q.StartWorkers(context.Background()); err != nil {
-//		return
-//	}
-//	defer q.Shutdown(context.Background())
-//	_, _ = q.Batch(
-//		queue.NewJob("emails:send").Payload(map[string]any{"id": 1}),
-//		queue.NewJob("emails:send").Payload(map[string]any{"id": 2}),
-//	).Name("send-emails").OnQueue("default").Dispatch(context.Background())
-func (r *Queue) Batch(jobs ...Job) BatchBuilder {
-	if r == nil {
-		return &batchBuilderAdapter{}
-	}
-	if r.workflowMode == runtimehook.WorkflowUnsupported {
-		return &batchBuilderAdapter{err: r.unsupportedWorkflow("batch")}
-	}
-	workflowJobs, err := toWorkflowJobs(jobs)
-	if err != nil {
-		return &batchBuilderAdapter{err: err}
-	}
-	return &batchBuilderAdapter{inner: r.b.Batch(workflowJobs...)}
 }
 
 // StartWorkers starts worker processing.
@@ -631,11 +519,6 @@ func (r *Queue) StartWorkers(ctx context.Context) error {
 	}
 	if err := r.q.StartWorkers(ctx); err != nil {
 		return err
-	}
-	if coordinator, ok := r.b.(workflow.CoordinatorLifecycle); ok {
-		if err := coordinator.StartCoordinator(ctx); err != nil {
-			return errors.Join(err, r.q.Shutdown(context.Background()))
-		}
 	}
 	return nil
 }
@@ -672,12 +555,6 @@ func (r *Queue) Run(ctx context.Context) error {
 		}
 		return err
 	}
-	var coordinatorDone <-chan struct{}
-	var coordinator workflow.CoordinatorLifecycle
-	if value, ok := r.b.(workflow.CoordinatorLifecycle); ok {
-		coordinator = value
-		coordinatorDone = value.CoordinatorDone()
-	}
 	var driverDone <-chan struct{}
 	if r.lifecycle != nil {
 		driverDone = r.lifecycle.Done()
@@ -685,7 +562,6 @@ func (r *Queue) Run(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
 	case <-driverDone:
-	case <-coordinatorDone:
 	}
 	shutdown := context.Background()
 	var cancel context.CancelFunc
@@ -696,9 +572,6 @@ func (r *Queue) Run(ctx context.Context) error {
 	var fatal error
 	if r.lifecycle != nil {
 		fatal = r.lifecycle.Err()
-	}
-	if coordinator != nil {
-		fatal = errors.Join(fatal, coordinator.CoordinatorError())
 	}
 	return errors.Join(fatal, r.Shutdown(shutdown))
 }
@@ -726,88 +599,11 @@ func (r *Queue) Shutdown(ctx context.Context) error {
 		ctx, cancel = context.WithTimeout(ctx, r.lifecycle.ShutdownTimeout())
 		defer cancel()
 	}
-	if coordinator, ok := r.b.(workflow.CoordinatorLifecycle); ok {
-		if err := coordinator.StopCoordinator(ctx); err != nil {
-			return err
-		}
-	}
 	err := r.q.Shutdown(ctx)
 	if r.lifecycle != nil {
 		return errors.Join(r.lifecycle.ConfigurationError(), err)
 	}
 	return err
-}
-
-// FindChain returns current chain state by ID.
-// @group Queue
-//
-// Example: find chain
-//
-//	q, err := queue.NewSync()
-//	if err != nil {
-//		return
-//	}
-//	q.Register("first", func(ctx context.Context, m queue.Message) error { return nil })
-//	chainID, err := q.Chain(queue.NewJob("first")).Dispatch(context.Background())
-//	if err != nil {
-//		return
-//	}
-//	_, _ = q.FindChain(context.Background(), chainID)
-func (r *Queue) FindChain(ctx context.Context, chainID string) (ChainState, error) {
-	if r == nil {
-		return ChainState{}, fmt.Errorf("runtime is nil")
-	}
-	if r.workflowMode == runtimehook.WorkflowUnsupported {
-		return ChainState{}, r.unsupportedWorkflow("find chain")
-	}
-	state, err := r.b.FindChain(ctx, chainID)
-	return chainStateFromWorkflow(state), err
-}
-
-// FindBatch returns current batch state by ID.
-// @group Queue
-//
-// Example: find batch
-//
-//	q, err := queue.NewSync()
-//	if err != nil {
-//		return
-//	}
-//	q.Register("emails:send", func(ctx context.Context, m queue.Message) error { return nil })
-//	batchID, err := q.Batch(queue.NewJob("emails:send")).Dispatch(context.Background())
-//	if err != nil {
-//		return
-//	}
-//	_, _ = q.FindBatch(context.Background(), batchID)
-func (r *Queue) FindBatch(ctx context.Context, batchID string) (BatchState, error) {
-	if r == nil {
-		return BatchState{}, fmt.Errorf("runtime is nil")
-	}
-	if r.workflowMode == runtimehook.WorkflowUnsupported {
-		return BatchState{}, r.unsupportedWorkflow("find batch")
-	}
-	state, err := r.b.FindBatch(ctx, batchID)
-	return batchStateFromWorkflow(state), err
-}
-
-// Prune deletes old workflow state records.
-// @group Queue
-//
-// Example: prune workflow state
-//
-//	q, err := queue.NewSync()
-//	if err != nil {
-//		return
-//	}
-//	_ = q.Prune(context.Background(), time.Now().Add(-24*time.Hour))
-func (r *Queue) Prune(ctx context.Context, before time.Time) error {
-	if r == nil {
-		return fmt.Errorf("runtime is nil")
-	}
-	if r.workflowMode == runtimehook.WorkflowUnsupported {
-		return r.unsupportedWorkflow("prune")
-	}
-	return r.b.Prune(ctx, before)
 }
 
 // Pause pauses consumption for a queue when supported by the underlying driver.
@@ -896,11 +692,6 @@ func (r *Queue) Ready(ctx context.Context) error {
 	if r == nil || r.q == nil {
 		return fmt.Errorf("runtime is nil")
 	}
-	if coordinator, ok := r.b.(workflow.CoordinatorLifecycle); ok {
-		if err := coordinator.CoordinatorError(); err != nil {
-			return err
-		}
-	}
 	if r.lifecycle != nil {
 		if err := r.lifecycle.ConfigurationError(); err != nil {
 			return err
@@ -913,231 +704,37 @@ func (r *Queue) Ready(ctx context.Context) error {
 	return checker.Ready(ctx)
 }
 
-// ChainBuilder is the high-level chain workflow builder.
-// @group Queue
-type ChainBuilder interface {
-	// OnQueue applies a default queue to chain jobs without an explicit target.
-	OnQueue(queue string) ChainBuilder
-	// Catch registers the explicitly ephemeral chain failure callback.
-	Catch(fn func(ctx context.Context, st ChainState, err error) error) ChainBuilder
-	// Finally registers the explicitly ephemeral chain terminal callback.
-	Finally(fn func(ctx context.Context, st ChainState) error) ChainBuilder
-	// Dispatch persists and starts the chain workflow.
-	Dispatch(ctx context.Context) (string, error)
-}
-
-type chainBuilderAdapter struct {
-	inner           workflow.ChainBuilder
-	err             error
-	dispatchGuard   func() func()
-	dispatchContext func(context.Context) context.Context
-	onAccepted      func(string)
-	onRejected      func(string)
-}
-
-// OnQueue forwards fluent queue selection while preserving any earlier conversion failure.
-func (b *chainBuilderAdapter) OnQueue(queue string) ChainBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.OnQueue(queue)
+// toLegacyJob converts the canonical root job into the engine's private compatibility model without changing payload bytes.
+func toLegacyJob(input Job) (job.Job, error) {
+	if err := input.validate(); err != nil {
+		return job.Job{}, err
 	}
-	return b
-}
-
-// Catch forwards the explicitly ephemeral chain failure callback.
-func (b *chainBuilderAdapter) Catch(fn func(ctx context.Context, st ChainState, err error) error) ChainBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Catch(chainCatchToWorkflow(fn))
+	if input.Type == "" {
+		return job.Job{}, fmt.Errorf("job type is required")
 	}
-	return b
-}
-
-// Finally forwards the explicitly ephemeral chain terminal callback.
-func (b *chainBuilderAdapter) Finally(fn func(ctx context.Context, st ChainState) error) ChainBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Finally(chainFinallyToWorkflow(fn))
-	}
-	return b
-}
-
-// Dispatch returns deferred builder errors before asking the internal engine to create state.
-func (b *chainBuilderAdapter) Dispatch(ctx context.Context) (string, error) {
-	if b.err != nil {
-		return "", b.err
-	}
-	if b.inner == nil {
-		return "", fmt.Errorf("chain builder is nil")
-	}
-	if b.dispatchGuard != nil {
-		release := b.dispatchGuard()
-		defer release()
-	}
-	if b.dispatchContext != nil {
-		ctx = b.dispatchContext(ctx)
-	}
-	chainID, err := b.inner.Dispatch(ctx)
-	if err == nil && b.onAccepted != nil {
-		b.onAccepted(chainID)
-	} else if err != nil && chainID != "" && b.onRejected != nil {
-		b.onRejected(chainID)
-	}
-	return chainID, err
-}
-
-// BatchBuilder is the high-level batch workflow builder.
-// @group Queue
-type BatchBuilder interface {
-	// Name assigns an application-facing label to the batch.
-	Name(name string) BatchBuilder
-	// OnQueue applies a default queue to batch jobs without an explicit target.
-	OnQueue(queue string) BatchBuilder
-	// AllowFailures keeps remaining members active after a terminal member failure.
-	AllowFailures() BatchBuilder
-	// Progress registers the explicitly ephemeral batch progress callback.
-	Progress(fn func(ctx context.Context, st BatchState) error) BatchBuilder
-	// Then registers the explicitly ephemeral batch success callback.
-	Then(fn func(ctx context.Context, st BatchState) error) BatchBuilder
-	// Catch registers the explicitly ephemeral batch failure callback.
-	Catch(fn func(ctx context.Context, st BatchState, err error) error) BatchBuilder
-	// Finally registers the explicitly ephemeral batch terminal callback.
-	Finally(fn func(ctx context.Context, st BatchState) error) BatchBuilder
-	// Dispatch persists and starts the batch workflow.
-	Dispatch(ctx context.Context) (string, error)
-}
-
-type batchBuilderAdapter struct {
-	inner           workflow.BatchBuilder
-	err             error
-	dispatchGuard   func() func()
-	dispatchContext func(context.Context) context.Context
-	onAccepted      func(string)
-	onRejected      func(string)
-}
-
-// Name forwards the application-facing batch label while preserving any earlier conversion failure.
-func (b *batchBuilderAdapter) Name(name string) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Name(name)
-	}
-	return b
-}
-
-// OnQueue forwards fluent queue selection while preserving any earlier conversion failure.
-func (b *batchBuilderAdapter) OnQueue(queue string) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.OnQueue(queue)
-	}
-	return b
-}
-
-// AllowFailures forwards the aggregate failure policy to the internal engine.
-func (b *batchBuilderAdapter) AllowFailures() BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.AllowFailures()
-	}
-	return b
-}
-
-// Progress forwards the explicitly ephemeral batch progress callback.
-func (b *batchBuilderAdapter) Progress(fn func(ctx context.Context, st BatchState) error) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Progress(batchStateCallbackToWorkflow(fn))
-	}
-	return b
-}
-
-// Then forwards the explicitly ephemeral batch success callback.
-func (b *batchBuilderAdapter) Then(fn func(ctx context.Context, st BatchState) error) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Then(batchStateCallbackToWorkflow(fn))
-	}
-	return b
-}
-
-// Catch forwards the explicitly ephemeral batch failure callback.
-func (b *batchBuilderAdapter) Catch(fn func(ctx context.Context, st BatchState, err error) error) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Catch(batchCatchToWorkflow(fn))
-	}
-	return b
-}
-
-// Finally forwards the explicitly ephemeral batch terminal callback.
-func (b *batchBuilderAdapter) Finally(fn func(ctx context.Context, st BatchState) error) BatchBuilder {
-	if b.inner != nil {
-		b.inner = b.inner.Finally(batchStateCallbackToWorkflow(fn))
-	}
-	return b
-}
-
-// Dispatch returns deferred builder errors before asking the internal engine to create state.
-func (b *batchBuilderAdapter) Dispatch(ctx context.Context) (string, error) {
-	if b.err != nil {
-		return "", b.err
-	}
-	if b.inner == nil {
-		return "", fmt.Errorf("batch builder is nil")
-	}
-	if b.dispatchGuard != nil {
-		release := b.dispatchGuard()
-		defer release()
-	}
-	if b.dispatchContext != nil {
-		ctx = b.dispatchContext(ctx)
-	}
-	batchID, err := b.inner.Dispatch(ctx)
-	if err == nil && b.onAccepted != nil {
-		b.onAccepted(batchID)
-	} else if err != nil && batchID != "" && b.onRejected != nil {
-		b.onRejected(batchID)
-	}
-	return batchID, err
-}
-
-// toWorkflowJobs converts a canonical job slice once so production and fake
-// workflow builders share validation and payload ownership rules.
-func toWorkflowJobs(jobs []Job) ([]workflow.Job, error) {
-	converted := make([]workflow.Job, 0, len(jobs))
-	for _, job := range jobs {
-		workflowJob, err := toWorkflowJob(job)
-		if err != nil {
-			return nil, err
-		}
-		converted = append(converted, workflowJob)
-	}
-	return converted, nil
-}
-
-// toWorkflowJob converts the canonical root job into the engine's private compatibility model without changing payload bytes.
-func toWorkflowJob(job Job) (workflow.Job, error) {
-	if err := job.validate(); err != nil {
-		return workflow.Job{}, err
-	}
-	if job.Type == "" {
-		return workflow.Job{}, fmt.Errorf("job type is required")
-	}
-	payload := job.PayloadBytes()
+	payload := input.PayloadBytes()
 	var busPayload any
 	if payload != nil {
 		busPayload = json.RawMessage(payload)
 	}
-	j := workflow.NewJob(job.Type, busPayload)
-	if job.options.queueName != "" {
-		j = j.OnQueue(job.options.queueName)
+	j := job.NewJob(input.Type, busPayload)
+	if input.options.queueName != "" {
+		j = j.OnQueue(input.options.queueName)
 	}
-	if job.options.delay > 0 {
-		j = j.Delay(job.options.delay)
+	if input.options.delay > 0 {
+		j = j.Delay(input.options.delay)
 	}
-	if job.options.timeout != nil {
-		j = j.Timeout(*job.options.timeout)
+	if input.options.timeout != nil {
+		j = j.Timeout(*input.options.timeout)
 	}
-	if job.options.maxRetry != nil {
-		j = j.Retry(*job.options.maxRetry)
+	if input.options.maxRetry != nil {
+		j = j.Retry(*input.options.maxRetry)
 	}
-	if job.options.backoff != nil {
-		j = j.Backoff(*job.options.backoff)
+	if input.options.backoff != nil {
+		j = j.Backoff(*input.options.backoff)
 	}
-	if job.options.uniqueTTL > 0 {
-		j = j.UniqueFor(job.options.uniqueTTL)
+	if input.options.uniqueTTL > 0 {
+		j = j.UniqueFor(input.options.uniqueTTL)
 	}
 	return j, nil
 }
@@ -1145,23 +742,10 @@ func toWorkflowJob(job Job) (workflow.Job, error) {
 // driverSettings freezes typed option provenance for a driver's construction checks.
 func (o runtimeOptions) driverSettings() runtimehook.Settings {
 	return runtimehook.Settings{
-		ResourceID: o.resourceID, ResourceIDSupplied: o.resourceIDSupplied,
-		Store: workflowStoreFromRoot(o.store), StoreSupplied: o.storeSupplied,
 		Clock: o.clock, ClockSupplied: o.clockSupplied,
-		Middlewares: middlewaresToWorkflow(o.middlewares), MiddlewareSupplied: o.middlewareSupplied,
+		Middlewares: middlewaresToJob(o.middlewares), MiddlewareSupplied: o.middlewareSupplied,
 		ObserverSupplied: o.observerSupplied, Workers: o.workers, WorkersSupplied: o.workersSupplied,
 		HandlerContextDecorator: o.handlerContextDecorator, DecoratorSupplied: o.decoratorSupplied,
 		LegacyDirectEnvelope: o.legacyDirectEnvelope, LegacyEnvelopeSupplied: o.legacyEnvelopeSupplied,
 	}
-}
-
-// unsupportedWorkflow adds resource and operation context while preserving errors.Is.
-func (r *Queue) unsupportedWorkflow(operation string) error {
-	return fmt.Errorf("%s for driver %q: %w", operation, r.Driver(), ErrWorkflowUnsupported)
-}
-
-// WithResourceID supplies the stable resource scope used by durable built-in continuation recovery.
-// Use the same value across consumers of one queue and distinct values for independent resources sharing a store.
-func WithResourceID(id string) Option {
-	return func(options *runtimeOptions) { options.resourceIDSupplied = true; options.resourceID = id }
 }

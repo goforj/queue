@@ -11,11 +11,9 @@ type ObservedJobMetadata struct {
 	JobKey     string
 	DispatchID string
 	JobID      string
-	ChainID    string
-	BatchID    string
 }
 
-// ResolveObservedJobMetadata bridges legacy versioned workflow envelopes into
+// ResolveObservedJobMetadata bridges legacy versioned job envelopes into
 // the event model. Direct-aware drivers should use ResolveObservedJobMetadataFromJob.
 // Malformed, unknown-version, and non-internal payloads remain observable as their raw physical job.
 // @group Driver Integration
@@ -25,7 +23,7 @@ func ResolveObservedJobMetadata(rawType string, payload []byte) ObservedJobMetad
 }
 
 // ResolveObservedJobMetadataFromJob returns correlation from the direct driver
-// metadata channel when present and otherwise decodes a legacy workflow delivery.
+// metadata channel when present and otherwise decodes a legacy job envelope.
 //
 // This is an advanced helper intended for optional driver integrations.
 // @group Driver Integration
@@ -37,8 +35,6 @@ func ResolveObservedJobMetadataFromJob(job Job) ObservedJobMetadata {
 	}
 	metadata.DispatchID = direct.DispatchID
 	metadata.JobID = direct.JobID
-	metadata.ChainID = direct.ChainID
-	metadata.BatchID = direct.BatchID
 	return metadata
 }
 
@@ -50,14 +46,12 @@ func resolveObservedJobMetadata(rawType string, payload []byte) (ObservedJobMeta
 		JobKey:     observedJobKey(logical.jobType, logical.payload),
 		DispatchID: logical.dispatchID,
 		JobID:      logical.jobID,
-		ChainID:    logical.chainID,
-		BatchID:    logical.batchID,
 	}
 	return metadata, logical.payload
 }
 
 // ResolveObservedJobType returns the effective application job type that should
-// be emitted to observers. External workers may process private workflow delivery
+// be emitted to observers. External workers may process private job envelope
 // envelopes (for example, "bus:job") whose payload embeds the real application job
 // type. When possible, this helper unwraps that payload so dashboards and
 // metrics reflect the user-facing job type instead of the transport wrapper.
@@ -65,7 +59,7 @@ func ResolveObservedJobType(rawType string, payload []byte) string {
 	return ResolveObservedJobMetadata(rawType, payload).JobType
 }
 
-// observedJobKey keeps telemetry correlation stable when volatile workflow IDs surround the application payload.
+// observedJobKey keeps telemetry correlation stable when volatile delivery IDs surround the application payload.
 func observedJobKey(jobType string, payload []byte) string {
 	return jobidentity.ObservedKey(jobType, payload)
 }

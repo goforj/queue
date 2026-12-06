@@ -128,7 +128,7 @@ func TestIntegrationQueue_TargetQueueIsolation(t *testing.T) {
 				t.Fatalf("dispatch billing job failed: %v", err)
 			}
 
-			waitForQueueWorkflow(t, 20*time.Second, "target-isolated jobs processed", func() bool {
+			waitForQueueJob(t, 20*time.Second, "target-isolated jobs processed", func() bool {
 				return appCount.Load() == 1 && billingCount.Load() == 1
 			})
 			time.Sleep(300 * time.Millisecond)

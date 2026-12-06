@@ -153,8 +153,8 @@ func (c continuationGateContext) Value(key any) any {
 	return value
 }
 
-// TestLocalQueueRejectsContinuationThatEscapesBeforeReservation verifies shutdown cannot be overtaken by a child that passed the initial permit gate but lost ownership before reserving work.
-func TestLocalQueueRejectsContinuationThatEscapesBeforeReservation(t *testing.T) {
+// TestLocalQueueRejectsNestedDispatchThatEscapesBeforeReservation verifies shutdown cannot be overtaken by a child that passed the initial permit gate but lost ownership before reserving work.
+func TestLocalQueueRejectsNestedDispatchThatEscapesBeforeReservation(t *testing.T) {
 	tests := []struct {
 		name    string
 		driver  Driver
@@ -187,7 +187,7 @@ func TestLocalQueueRejectsContinuationThatEscapesBeforeReservation(t *testing.T)
 				}
 			}
 
-			permitCtx, releasePermit := d.continuation.Permit(context.Background())
+			permitCtx, releasePermit := d.dispatchPermit.Permit(context.Background())
 			permitActive := true
 			muHeld := false
 			t.Cleanup(func() {
@@ -703,14 +703,14 @@ func TestLocalQueue_SyncStatsTrackFailuresPerQueue(t *testing.T) {
 	}
 }
 
-// TestWorkerpoolShutdownDrainsWorkflowDescendants verifies channel closure waits until an active chain can enqueue and run its next node.
-func TestWorkerpoolShutdownDrainsWorkflowDescendants(t *testing.T) {
-	testWorkerpoolShutdownDrainsWorkflowDescendants(t, WithWorkers(1))
+// TestWorkerpoolShutdownDrainsNestedJobs verifies a handler can dispatch a follow-up job while the worker drains.
+func TestWorkerpoolShutdownDrainsNestedJobs(t *testing.T) {
+	testWorkerpoolShutdownDrainsNestedJobs(t, WithWorkers(1))
 }
 
-// TestWorkerpoolShutdownDrainsWorkflowDescendantsWithReplacementDecorator
-// verifies a replacement handler context cannot discard backend continuation authority.
-func TestWorkerpoolShutdownDrainsWorkflowDescendantsWithReplacementDecorator(t *testing.T) {
+// TestWorkerpoolShutdownDrainsNestedJobsWithReplacementDecorator
+// verifies a replacement handler context cannot discard permission to dispatch during drain.
+func TestWorkerpoolShutdownDrainsNestedJobsWithReplacementDecorator(t *testing.T) {
 	for _, withObserver := range []bool{false, true} {
 		name := "without observer"
 		opts := []Option{
@@ -724,14 +724,14 @@ func TestWorkerpoolShutdownDrainsWorkflowDescendantsWithReplacementDecorator(t *
 			opts = append(opts, WithObserver(ObserverFunc(func(context.Context, Event) {})))
 		}
 		t.Run(name, func(t *testing.T) {
-			testWorkerpoolShutdownDrainsWorkflowDescendants(t, opts...)
+			testWorkerpoolShutdownDrainsNestedJobs(t, opts...)
 		})
 	}
 }
 
-// testWorkerpoolShutdownDrainsWorkflowDescendants exercises workflow drain
+// testWorkerpoolShutdownDrainsNestedJobs exercises nested dispatch during drain
 // through the public Queue while using runtime state only as a deterministic gate.
-func testWorkerpoolShutdownDrainsWorkflowDescendants(t *testing.T, opts ...Option) {
+func testWorkerpoolShutdownDrainsNestedJobs(t *testing.T, opts ...Option) {
 	t.Helper()
 	q, err := NewWorkerpool(opts...)
 	if err != nil {
@@ -740,24 +740,21 @@ func testWorkerpoolShutdownDrainsWorkflowDescendants(t *testing.T, opts ...Optio
 	firstStarted := make(chan struct{})
 	releaseFirst := make(chan struct{})
 	secondRan := make(chan struct{})
-	q.Register("shutdown:chain:first", func(context.Context, Message) error {
+	q.Register("shutdown:parent", func(ctx context.Context, _ Message) error {
 		close(firstStarted)
 		<-releaseFirst
-		return nil
+		_, err := q.Dispatch(ctx, NewJob("shutdown:child").Delay(25*time.Millisecond))
+		return err
 	})
-	q.Register("shutdown:chain:second", func(context.Context, Message) error {
+	q.Register("shutdown:child", func(context.Context, Message) error {
 		close(secondRan)
 		return nil
 	})
 	if err := q.StartWorkers(context.Background()); err != nil {
 		t.Fatalf("start workers: %v", err)
 	}
-	chainID, err := q.Chain(
-		NewJob("shutdown:chain:first"),
-		NewJob("shutdown:chain:second").Delay(25*time.Millisecond),
-	).Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("dispatch chain: %v", err)
+	if _, err := q.Dispatch(context.Background(), NewJob("shutdown:parent")); err != nil {
+		t.Fatalf("dispatch parent job: %v", err)
 	}
 	<-firstStarted
 	shutdownResult := make(chan error, 1)
@@ -784,7 +781,7 @@ func testWorkerpoolShutdownDrainsWorkflowDescendants(t *testing.T, opts ...Optio
 	select {
 	case <-secondRan:
 	case <-time.After(5 * time.Second):
-		t.Fatal("shutdown stranded the descendant chain node")
+		t.Fatal("shutdown stranded the child job")
 	}
 	select {
 	case shutdownErr := <-shutdownResult:
@@ -793,58 +790,5 @@ func testWorkerpoolShutdownDrainsWorkflowDescendants(t *testing.T, opts ...Optio
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("shutdown did not finish after descendant work quiesced")
-	}
-	state, err := q.FindChain(context.Background(), chainID)
-	if err != nil {
-		t.Fatalf("find chain: %v", err)
-	}
-	if !state.Completed || state.Failed || state.NextIndex != 2 {
-		t.Fatalf("chain state after shutdown = %+v", state)
-	}
-}
-
-// TestWorkerpoolTerminalCallbacksDoNotDeadlockBoundedQueue verifies one handler can schedule sibling callbacks when its only queue slot is already occupied.
-func TestWorkerpoolTerminalCallbacksDoNotDeadlockBoundedQueue(t *testing.T) {
-	q, err := NewWorkerpool(WithWorkers(1))
-	if err != nil {
-		t.Fatalf("new workerpool: %v", err)
-	}
-	q.Register("shutdown:batch:failure", func(context.Context, Message) error {
-		return errors.New("terminal batch failure")
-	})
-	if err := q.StartWorkers(context.Background()); err != nil {
-		t.Fatalf("start workers: %v", err)
-	}
-	catchRan := make(chan struct{}, 1)
-	finallyRan := make(chan struct{}, 1)
-	batchID, err := q.Batch(NewJob("shutdown:batch:failure").Retry(0)).
-		Catch(func(context.Context, BatchState, error) error {
-			catchRan <- struct{}{}
-			return nil
-		}).
-		Finally(func(context.Context, BatchState) error {
-			finallyRan <- struct{}{}
-			return nil
-		}).
-		Dispatch(context.Background())
-	if err != nil {
-		t.Fatalf("dispatch batch: %v", err)
-	}
-	for name, callback := range map[string]<-chan struct{}{"catch": catchRan, "finally": finallyRan} {
-		select {
-		case <-callback:
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s callback deadlocked behind bounded worker queue", name)
-		}
-	}
-	if err := q.Shutdown(context.Background()); err != nil {
-		t.Fatalf("shutdown: %v", err)
-	}
-	state, err := q.FindBatch(context.Background(), batchID)
-	if err != nil {
-		t.Fatalf("find batch: %v", err)
-	}
-	if !state.Completed || !state.Cancelled || state.Failed != 1 {
-		t.Fatalf("terminal batch state = %+v", state)
 	}
 }

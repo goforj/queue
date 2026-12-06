@@ -123,11 +123,11 @@ type databaseQueue struct {
 	workerWG     sync.WaitGroup
 	shutdownCh   chan struct{}
 
-	started      atomic.Bool
-	shuttingDown atomic.Bool
-	uniqueClaims atomic.Uint64
-	continuation *busruntime.ContinuationScope
-	observer     queue.Observer
+	started        atomic.Bool
+	shuttingDown   atomic.Bool
+	uniqueClaims   atomic.Uint64
+	dispatchPermit *busruntime.DispatchScope
+	observer       queue.Observer
 }
 
 type databaseRowQueryer interface {
@@ -139,19 +139,18 @@ type databaseExecer interface {
 }
 
 type dbJob struct {
-	id                        int64
-	processingToken           string
-	queueName                 string
-	jobType                   string
-	payload                   []byte
-	metadataJSON              sql.NullString
-	timeoutSeconds            sql.NullInt64
-	maxRetry                  int
-	backoffMillis             int64
-	attempt                   int
-	recovered                 bool
-	recoveryToken             string
-	applicationStateCommitted bool
+	id              int64
+	processingToken string
+	queueName       string
+	jobType         string
+	payload         []byte
+	metadataJSON    sql.NullString
+	timeoutSeconds  sql.NullInt64
+	maxRetry        int
+	backoffMillis   int64
+	attempt         int
+	recovered       bool
+	recoveryToken   string
 }
 
 type databaseFailureSettlement struct {
@@ -204,13 +203,13 @@ func New(cfg queue.DatabaseConfig) (*databaseQueue, error) {
 	}
 
 	d := &databaseQueue{
-		cfg:          local,
-		db:           cfg.DB,
-		handlers:     make(map[string]queue.Handler),
-		shutdownCh:   make(chan struct{}),
-		ownsDB:       ownsDB,
-		continuation: busruntime.NewContinuationScope(),
-		observer:     cfg.Observer,
+		cfg:            local,
+		db:             cfg.DB,
+		handlers:       make(map[string]queue.Handler),
+		shutdownCh:     make(chan struct{}),
+		ownsDB:         ownsDB,
+		dispatchPermit: busruntime.NewDispatchScope(),
+		observer:       cfg.Observer,
 	}
 	if cfg.DriverName == "sqlite" {
 		d.db.SetMaxOpenConns(1)
@@ -363,7 +362,7 @@ func (d *databaseQueue) Dispatch(ctx context.Context, job queue.Job) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if d.shuttingDown.Load() && !d.continuation.Owns(ctx) {
+	if d.shuttingDown.Load() && !d.dispatchPermit.Owns(ctx) {
 		return queue.ErrQueuerShuttingDown
 	}
 	if err := queuecore.ValidateDriverJob(job); err != nil {
@@ -744,12 +743,11 @@ func (d *databaseQueue) processJob(job *dbJob) {
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(job.timeoutSeconds.Int64)*time.Second)
 		defer cancel()
 	}
-	err := d.runHandlerWithContinuationPermit(
+	err := d.runHandlerWithDispatchPermit(
 		ctx,
 		handler,
 		databaseDeliveryJob(job),
 	)
-	job.applicationStateCommitted = settlement.ApplicationStateCommitted()
 	var settlementErr error
 	if err == nil {
 		settlementErr = d.markDoneWithRetry(job)
@@ -793,9 +791,9 @@ func databaseSettlementContext(job *dbJob) (context.Context, *busruntime.Deliver
 	return ctx, settlement
 }
 
-// runHandlerWithContinuationPermit limits shutdown-time descendant dispatch permission to this queue's active handler call.
-func (d *databaseQueue) runHandlerWithContinuationPermit(ctx context.Context, handler queue.Handler, job queue.Job) error {
-	handlerCtx, release := d.continuation.Permit(ctx)
+// runHandlerWithDispatchPermit limits shutdown-time descendant dispatch permission to this queue's active handler call.
+func (d *databaseQueue) runHandlerWithDispatchPermit(ctx context.Context, handler queue.Handler, job queue.Job) error {
+	handlerCtx, release := d.dispatchPermit.Permit(ctx)
 	defer release()
 	return handler(handlerCtx, job)
 }
@@ -1127,10 +1125,9 @@ func databaseSettlementRecoveryDelay(pollInterval time.Duration) time.Duration {
 	return databaseFinalizeRetryDelay
 }
 
-// databaseSettlementRecoveryToken selects inherited recovery proof only when
-// the current generation did not itself commit application state.
+// databaseSettlementRecoveryToken selects the recovery proof inherited by this delivery.
 func databaseSettlementRecoveryToken(job *dbJob) (sql.NullString, bool, error) {
-	if job == nil || !job.recovered || job.applicationStateCommitted {
+	if job == nil || !job.recovered {
 		return sql.NullString{}, false, nil
 	}
 	if job.recoveryToken == "" {
@@ -1142,18 +1139,10 @@ func databaseSettlementRecoveryToken(job *dbJob) (sql.NullString, bool, error) {
 	return sql.NullString{String: job.recoveryToken, Valid: true}, true, nil
 }
 
-// databasePendingRecoveryToken preserves the current generation after it
-// durably mutates application state; otherwise it retains inherited recovery
-// proof only across same-attempt infrastructure redelivery.
+// databasePendingRecoveryToken retains inherited recovery proof across same-attempt infrastructure redelivery.
 func databasePendingRecoveryToken(job *dbJob, settlement databaseFailureSettlement) sql.NullString {
 	if job == nil || settlement.state != "pending" || settlement.attempt != job.attempt {
 		return sql.NullString{}
-	}
-	if job.applicationStateCommitted {
-		if !databaseProcessingTokenValid(job.processingToken) {
-			return sql.NullString{}
-		}
-		return sql.NullString{String: job.processingToken, Valid: true}
 	}
 	if !job.recovered {
 		return sql.NullString{}
@@ -1233,12 +1222,11 @@ func (d *databaseQueue) observeSettlementFailure(ctx context.Context, job *dbJob
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    job.attempt,
-		MaxRetry:   job.maxRetry,
-		Err:        err,
-		Time:       time.Now(),
+
+		Attempt:  job.attempt,
+		MaxRetry: job.maxRetry,
+		Err:      err,
+		Time:     time.Now(),
 	})
 }
 
@@ -1260,12 +1248,11 @@ func (d *databaseQueue) observeConfirmedProcessArchive(ctx context.Context, job 
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    job.attempt,
-		MaxRetry:   job.maxRetry,
-		Err:        runErr,
-		Time:       time.Now(),
+
+		Attempt:  job.attempt,
+		MaxRetry: job.maxRetry,
+		Err:      runErr,
+		Time:     time.Now(),
 	})
 }
 

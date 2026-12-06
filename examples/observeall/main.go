@@ -30,8 +30,6 @@ func main() {
 			"queue", event.Queue,
 			"dispatch_id", event.DispatchID,
 			"job_id", event.JobID,
-			"chain_id", event.ChainID,
-			"batch_id", event.BatchID,
 			"job_type", event.JobType,
 			"attempt", event.Attempt,
 			"max_retry", event.MaxRetry,
@@ -91,22 +89,6 @@ func main() {
 
 	_, _ = q.Dispatch(ctx, queue.NewJob("emails:flaky").OnQueue("default").Retry(1))
 	_, _ = q.Dispatch(ctx, queue.NewJob("emails:fail").OnQueue("default").Retry(0))
-
-	_, _ = q.Chain(
-		queue.NewJob("emails:send").Payload(map[string]any{"to": "chain1@example.com"}).OnQueue("default"),
-		queue.NewJob("emails:send").Payload(map[string]any{"to": "chain2@example.com"}).OnQueue("default"),
-	).Finally(func(ctx context.Context, st queue.ChainState) error {
-		return nil
-	}).Dispatch(ctx)
-
-	_, _ = q.Batch(
-		queue.NewJob("emails:send").Payload(map[string]any{"to": "batch1@example.com"}).OnQueue("default"),
-		queue.NewJob("emails:send").Payload(map[string]any{"to": "batch2@example.com"}).OnQueue("default"),
-	).Progress(func(ctx context.Context, st queue.BatchState) error {
-		return nil
-	}).Finally(func(ctx context.Context, st queue.BatchState) error {
-		return nil
-	}).Dispatch(ctx)
 
 	time.Sleep(500 * time.Millisecond)
 }

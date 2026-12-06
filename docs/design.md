@@ -228,7 +228,6 @@ Docs moved into `docs/` to keep root cleaner:
 
 - `docs/events.md`
 - `docs/integration-scenarios.md`
-- `docs/laravel.md`
 - `docs/readme-ref.md`
 
 Examples:

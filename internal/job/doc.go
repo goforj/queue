@@ -1,2 +1,2 @@
-// Package job owns Queue job execution independently of workflow coordination.
+// Package job owns ordinary Queue job dispatch and execution.
 package job

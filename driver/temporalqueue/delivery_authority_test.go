@@ -9,7 +9,6 @@ import (
 
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/busruntime"
-	engine "github.com/goforj/queue/internal/workflow"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/serviceerror"
@@ -24,12 +23,9 @@ import (
 
 // TestGenericDeliveryValidatesOriginalAuthorityBeforeHandler checks actual SDK activity context against independently supplied original history.
 func TestGenericDeliveryValidatesOriginalAuthorityBeforeHandler(t *testing.T) {
-	for _, kind := range []string{"ordinary", "chain"} {
+	for _, kind := range []string{"ordinary"} {
 		t.Run(kind, func(t *testing.T) {
 			modes := []string{"valid", "history outage", "reset lineage", "foreign workflow", "payload mismatch", "activity identity", "bad delivery", "worker route", "parent identity", "closed adapters", "handler panic"}
-			if kind == "chain" {
-				modes = append(modes, "resource", "definition identity", "invalid definition")
-			}
 			for _, mode := range modes {
 				t.Run(mode, func(t *testing.T) {
 					d := delivery{Version: 1, Type: "business", WorkflowQueue: "reports", ActivityQueue: "reports", Metadata: busruntime.DeliveryMetadata{SchemaVersion: 1, DispatchID: "dispatch", JobID: "member", Queue: "reports"}, Payload: []byte("exact bytes")}
@@ -38,26 +34,6 @@ func TestGenericDeliveryValidatesOriginalAuthorityBeforeHandler(t *testing.T) {
 					}
 					var original any = d
 					parent, workflowType := "dispatch", jobWorkflowType
-					if kind == "chain" {
-						c, sdk := coordinatorAcceptanceFixture(t)
-						if _, err := c.start(t.Context(), "chain", "", "", false, []engine.Job{{Type: "business", Payload: []byte("exact bytes")}}, nil); err != nil {
-							t.Fatal(err)
-						}
-						def := sdk.inputs[0].(workflowDefinition)
-						def.Resource = "default-test-namespace:reports"
-						parent = def.ID
-						workflowType = coordinatorWorkflowType
-						d = def.Jobs[0]
-						switch mode {
-						case "resource":
-							def.Resource = "different:reports"
-						case "definition identity":
-							def.ID = "different"
-						case "invalid definition":
-							def.Jobs[0].Resolved.Timeout = 0
-						}
-						original = def
-					}
 					payload, err := converter.GetDefaultDataConverter().ToPayloads(original)
 					if err != nil {
 						t.Fatal(err)
@@ -77,11 +53,7 @@ func TestGenericDeliveryValidatesOriginalAuthorityBeforeHandler(t *testing.T) {
 					case "worker route":
 						d.Metadata.Queue = "different"
 					case "parent identity":
-						if kind == "chain" {
-							d.Metadata.ChainID = "different"
-						} else {
-							d.Metadata.DispatchID = "different"
-						}
+						d.Metadata.DispatchID = "different"
 					}
 					service := &acceptanceHistory{response: &workflowservice.GetWorkflowExecutionHistoryResponse{History: &history.History{Events: []*history.HistoryEvent{{EventId: 1, Attributes: &history.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: start}}}}}}
 					if mode == "history outage" {

@@ -43,7 +43,7 @@ func TestRedisIntegration_FinalUncommittedRedeliversSameAttempt(t *testing.T) {
 		call := len(attempts)
 		mu.Unlock()
 		if call == 1 {
-			return busruntime.Uncommitted(errors.New("workflow store unavailable"))
+			return busruntime.Uncommitted(errors.New("durable settlement unavailable"))
 		}
 		close(done)
 		return nil

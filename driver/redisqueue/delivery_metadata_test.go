@@ -19,9 +19,8 @@ func TestRedisQueueDispatchCarriesDriverMetadataWithoutRetry(t *testing.T) {
 		SchemaVersion: queue.DriverJobMetadataVersion,
 		DispatchID:    "dsp_redis_direct",
 		JobID:         "job_redis_direct",
-		ChainID:       "chn_redis_direct",
-		BatchID:       "bat_redis_direct",
-		Queue:         "critical",
+
+		Queue: "critical",
 	}
 	job := queue.DriverWithMetadata(
 		queue.NewJob("reports:build").Payload(payload).OnQueue("critical"),
@@ -41,7 +40,7 @@ func TestRedisQueueDispatchCarriesDriverMetadataWithoutRetry(t *testing.T) {
 	if len(headers) != 1 {
 		t.Fatalf("headers = %#v, want only direct-delivery metadata", headers)
 	}
-	const wantMetadata = `{"schema_version":1,"dispatch_id":"dsp_redis_direct","job_id":"job_redis_direct","chain_id":"chn_redis_direct","batch_id":"bat_redis_direct","queue":"critical"}`
+	const wantMetadata = `{"schema_version":1,"dispatch_id":"dsp_redis_direct","job_id":"job_redis_direct","queue":"critical"}`
 	if got := headers[redisDriverJobMetadataHeader]; got != wantMetadata {
 		t.Fatalf("driver metadata header = %q, want %q", got, wantMetadata)
 	}
@@ -96,9 +95,8 @@ func TestRedisWorkerReconstructsDriverMetadataForHandlerAndObserver(t *testing.T
 		SchemaVersion: queue.DriverJobMetadataVersion,
 		DispatchID:    "dsp_handler",
 		JobID:         "job_handler",
-		ChainID:       "chn_handler",
-		BatchID:       "bat_handler",
-		Queue:         "critical",
+
+		Queue: "critical",
 	}
 	payload := []byte(`{"report_id":17}`)
 	var handled bool
@@ -128,7 +126,7 @@ func TestRedisWorkerReconstructsDriverMetadataForHandlerAndObserver(t *testing.T
 		t.Fatalf("events = %+v, want start and success", events)
 	}
 	for _, event := range events {
-		if event.JobType != "reports:direct" || event.DispatchID != wantMetadata.DispatchID || event.JobID != wantMetadata.JobID || event.ChainID != wantMetadata.ChainID || event.BatchID != wantMetadata.BatchID {
+		if event.JobType != "reports:direct" || event.DispatchID != wantMetadata.DispatchID || event.JobID != wantMetadata.JobID {
 			t.Fatalf("observer did not prefer direct metadata: %+v", event)
 		}
 	}
@@ -227,7 +225,7 @@ func TestRedisWorkerIgnoresUnusableDriverMetadata(t *testing.T) {
 				t.Fatalf("events = %+v, want start and success", events)
 			}
 			for _, event := range events {
-				if event.JobType != "reports:fallback" || event.DispatchID != "" || event.JobID != "" || event.ChainID != "" || event.BatchID != "" {
+				if event.JobType != "reports:fallback" || event.DispatchID != "" || event.JobID != "" {
 					t.Fatalf("unusable metadata changed raw observation: %+v", event)
 				}
 			}

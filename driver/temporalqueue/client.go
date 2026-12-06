@@ -2,6 +2,8 @@ package temporalqueue
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"reflect"
 	"sync"
@@ -146,7 +148,7 @@ func NewClientBinding(options client.Options, limits SerializationLimits) (bindi
 	return &ClientBinding{client: c, options: options, limits: limits, gate: gate}, nil
 }
 
-// Client returns the actual SDK client for signals, updates, queries and typed workflows.
+// Client returns the SDK client used by the Queue binding for job delivery.
 func (b *ClientBinding) Client() client.Client { return b.client }
 
 // Namespace returns the namespace fixed when this binding was constructed.
@@ -224,3 +226,12 @@ func (l *redactedLogger) Warn(string, ...interface{}) { l.emit("warn") }
 
 // Error emits only a fixed diagnostic category.
 func (l *redactedLogger) Error(string, ...interface{}) { l.emit("error") }
+
+// newID creates opaque client identities without including application data.
+func newID(prefix string) string {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		panic("Temporal client identity generation failed")
+	}
+	return prefix + hex.EncodeToString(id[:])
+}

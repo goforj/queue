@@ -55,8 +55,8 @@ func newQueueFromDriver(cfg Config, observer Observer, backend driverQueueBacken
 			common:  common,
 			runtime: runtime,
 			nativeQueueRuntimeState: &nativeQueueRuntimeState{
-				registered:   make(map[string]Handler),
-				continuation: busruntime.NewContinuationScope(),
+				registered:     make(map[string]Handler),
+				dispatchPermit: busruntime.NewDispatchScope(),
 			},
 		}, nil
 	}
@@ -64,8 +64,8 @@ func newQueueFromDriver(cfg Config, observer Observer, backend driverQueueBacken
 		common:    common,
 		newWorker: workerFactory,
 		externalQueueRuntimeState: &externalQueueRuntimeState{
-			registered:   make(map[string]Handler),
-			continuation: busruntime.NewContinuationScope(),
+			registered:     make(map[string]Handler),
+			dispatchPermit: busruntime.NewDispatchScope(),
 		},
 	}, nil
 }

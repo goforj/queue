@@ -1149,8 +1149,8 @@ func TestRuntimeShutdownWaitsForDispatchLease(t *testing.T) {
 	}
 }
 
-// TestExternalRuntimeShutdownWaitsForLateContinuationLease verifies a descendant admitted during worker drain finishes before producer cleanup.
-func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
+// TestExternalRuntimeShutdownWaitsForLateNestedDispatch verifies a descendant admitted during worker drain finishes before producer cleanup.
+func TestExternalRuntimeShutdownWaitsForLateNestedDispatch(t *testing.T) {
 	worker := &blockingShutdownRuntimeBackendStub{
 		shutdownEntered: make(chan struct{}),
 		releaseShutdown: make(chan struct{}),
@@ -1162,10 +1162,10 @@ func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
 	runtime := &externalQueueRuntime{
 		common: &queueCommon{inner: producer, cfg: Config{DefaultQueue: "default"}, driver: DriverSQS},
 		externalQueueRuntimeState: &externalQueueRuntimeState{
-			registered:   map[string]Handler{},
-			worker:       worker,
-			started:      true,
-			continuation: busruntime.NewContinuationScope(),
+			registered:     map[string]Handler{},
+			worker:         worker,
+			started:        true,
+			dispatchPermit: busruntime.NewDispatchScope(),
 		},
 	}
 
@@ -1174,14 +1174,14 @@ func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
 	go func() { shutdownResult <- runtime.Shutdown(shutdownCtx) }()
 	<-worker.shutdownEntered
 
-	continuationCtx, releaseContinuation := runtime.continuationScope().Permit(context.Background())
+	dispatchCtx, releaseDispatch := runtime.dispatchScope().Permit(context.Background())
 	dispatchResult := make(chan error, 1)
 	go func() {
-		dispatchResult <- runtime.Dispatch(continuationCtx, NewJob("job:late-continuation"))
+		dispatchResult <- runtime.Dispatch(dispatchCtx, NewJob("job:late-continuation"))
 	}()
 	<-producer.dispatchEntered
 	// Handler return expires its permit, but the operation it admitted still owns the producer until Dispatch returns.
-	releaseContinuation()
+	releaseDispatch()
 	cancelShutdown()
 	close(worker.releaseShutdown)
 
@@ -1189,7 +1189,7 @@ func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
 		t.Fatalf("shutdown error = %v, want context canceled while continuation is active", err)
 	}
 	if producer.shutdowns != 0 {
-		t.Fatalf("producer shutdown overtook late continuation: calls=%d", producer.shutdowns)
+		t.Fatalf("producer shutdown overtook late dispatchPermit: calls=%d", producer.shutdowns)
 	}
 
 	close(producer.releaseDispatch)
@@ -1204,9 +1204,9 @@ func TestExternalRuntimeShutdownWaitsForLateContinuationLease(t *testing.T) {
 	}
 }
 
-// TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose verifies
+// TestNativeRuntimeShutdownWaitsForLateNestedDispatchBeforeResourceClose verifies
 // native cleanup takes a stable post-drain lease snapshot before closing resources.
-func TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose(t *testing.T) {
+func TestNativeRuntimeShutdownWaitsForLateNestedDispatchBeforeResourceClose(t *testing.T) {
 	backend := &phasedShutdownRuntimeBackendStub{
 		runtimeBackendStub: runtimeBackendStub{
 			dispatchEntered: make(chan struct{}),
@@ -1219,9 +1219,9 @@ func TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose(t *tes
 		common:  &queueCommon{inner: backend, cfg: Config{DefaultQueue: "default"}, driver: DriverSync},
 		runtime: backend,
 		nativeQueueRuntimeState: &nativeQueueRuntimeState{
-			registered:   map[string]Handler{},
-			started:      true,
-			continuation: busruntime.NewContinuationScope(),
+			registered:     map[string]Handler{},
+			started:        true,
+			dispatchPermit: busruntime.NewDispatchScope(),
 		},
 	}
 
@@ -1230,15 +1230,15 @@ func TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose(t *tes
 	go func() { shutdownResult <- runtime.Shutdown(shutdownCtx) }()
 	<-backend.drainEntered
 
-	continuationCtx, releaseContinuation := runtime.continuationScope().Permit(context.Background())
+	dispatchCtx, releaseDispatch := runtime.dispatchScope().Permit(context.Background())
 	dispatchResult := make(chan error, 1)
 	go func() {
-		dispatchResult <- runtime.Dispatch(continuationCtx, NewJob("job:late-native-continuation"))
+		dispatchResult <- runtime.Dispatch(dispatchCtx, NewJob("job:late-native-continuation"))
 	}()
 	<-backend.dispatchEntered
 	// The originating handler can return after admission while the dispatch
 	// lease continues to protect the backend resource on its behalf.
-	releaseContinuation()
+	releaseDispatch()
 	close(backend.releaseDrain)
 	cancelShutdown()
 
@@ -1246,7 +1246,7 @@ func TestNativeRuntimeShutdownWaitsForLateContinuationBeforeResourceClose(t *tes
 		t.Fatalf("shutdown error = %v, want context canceled while continuation is active", err)
 	}
 	if backend.stopCalls != 0 {
-		t.Fatalf("resource close overtook late continuation: calls=%d", backend.stopCalls)
+		t.Fatalf("resource close overtook late dispatchPermit: calls=%d", backend.stopCalls)
 	}
 
 	close(backend.releaseDispatch)
@@ -1321,8 +1321,8 @@ func TestRuntimeShutdownWaitsForReadinessLease(t *testing.T) {
 	}
 }
 
-// TestRuntimeContinuationPermissionIsScopedAndEphemeral verifies foreign or escaped handler contexts cannot bypass a drain.
-func TestRuntimeContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
+// TestRuntimeNestedDispatchPermissionIsScopedAndEphemeral verifies foreign or escaped handler contexts cannot bypass a drain.
+func TestRuntimeNestedDispatchPermissionIsScopedAndEphemeral(t *testing.T) {
 	backend := &runtimeBackendStub{}
 	runtime := &nativeQueueRuntime{
 		common:  &queueCommon{inner: backend, cfg: Config{DefaultQueue: "default"}, driver: DriverSync},
@@ -1332,14 +1332,14 @@ func TestRuntimeContinuationPermissionIsScopedAndEphemeral(t *testing.T) {
 			draining:   true,
 		},
 	}
-	foreign := busruntime.NewContinuationScope()
+	foreign := busruntime.NewDispatchScope()
 	foreignCtx, releaseForeign := foreign.Permit(context.Background())
 	defer releaseForeign()
 	if err := runtime.Dispatch(foreignCtx, NewJob("job:foreign")); !errors.Is(err, ErrQueuerShuttingDown) {
 		t.Fatalf("foreign continuation dispatch = %v, want ErrQueuerShuttingDown", err)
 	}
 
-	ownCtx, releaseOwn := runtime.continuationScope().Permit(context.Background())
+	ownCtx, releaseOwn := runtime.dispatchScope().Permit(context.Background())
 	if err := runtime.Dispatch(ownCtx, NewJob("job:owned")); err != nil {
 		t.Fatalf("owned continuation dispatch: %v", err)
 	}

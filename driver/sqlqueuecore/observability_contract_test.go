@@ -52,7 +52,7 @@ func TestRecoverStaleProcessingEmitsCountFacts(t *testing.T) {
 		if event.SchemaVersion == 0 || event.EventID == "" || event.Time.IsZero() {
 			t.Errorf("recovery event %d has incomplete envelope metadata: %+v", index, event)
 		}
-		if event.Queue != "" || event.JobType != "" || event.JobKey != "" || event.DispatchID != "" || event.JobID != "" || event.ChainID != "" || event.BatchID != "" {
+		if event.Queue != "" || event.JobType != "" || event.JobKey != "" || event.DispatchID != "" || event.JobID != "" {
 			t.Errorf("recovery event %d invented identity unavailable from the bulk update: %+v", index, event)
 		}
 		if _, duplicate := seenIDs[event.EventID]; duplicate {
@@ -151,10 +151,10 @@ func TestDatabaseProcessArchivedRequiresConfirmedTerminalState(t *testing.T) {
 
 			var events []queue.Event
 			database := &databaseQueue{
-				db:           db,
-				cfg:          localDatabaseConfig{DriverName: "sqlite", DefaultQueue: "default"},
-				handlers:     make(map[string]queue.Handler),
-				continuation: busruntime.NewContinuationScope(),
+				db:             db,
+				cfg:            localDatabaseConfig{DriverName: "sqlite", DefaultQueue: "default"},
+				handlers:       make(map[string]queue.Handler),
+				dispatchPermit: busruntime.NewDispatchScope(),
 				observer: queue.ObserverFunc(func(_ context.Context, event queue.Event) {
 					events = append(events, event)
 				}),
@@ -249,10 +249,10 @@ func TestDatabaseTerminalSettlementFailureNeverArchives(t *testing.T) {
 
 				var events []queue.Event
 				database := &databaseQueue{
-					db:           db,
-					cfg:          localDatabaseConfig{DriverName: "sqlite", DefaultQueue: "default"},
-					handlers:     make(map[string]queue.Handler),
-					continuation: busruntime.NewContinuationScope(),
+					db:             db,
+					cfg:            localDatabaseConfig{DriverName: "sqlite", DefaultQueue: "default"},
+					handlers:       make(map[string]queue.Handler),
+					dispatchPermit: busruntime.NewDispatchScope(),
 					observer: queue.ObserverFunc(func(_ context.Context, event queue.Event) {
 						events = append(events, event)
 					}),
