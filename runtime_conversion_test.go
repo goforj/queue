@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestToWorkflowJob_MapsPayloadAndOptions(t *testing.T) {
+func TestToLegacyJob_MapsPayloadAndOptions(t *testing.T) {
 	type payload struct {
 		ID int `json:"id"`
 	}
@@ -20,9 +20,9 @@ func TestToWorkflowJob_MapsPayloadAndOptions(t *testing.T) {
 		Backoff(500 * time.Millisecond).
 		UniqueFor(30 * time.Second)
 
-	got, err := toWorkflowJob(in)
+	got, err := toLegacyJob(in)
 	if err != nil {
-		t.Fatalf("toWorkflowJob error: %v", err)
+		t.Fatalf("toLegacyJob error: %v", err)
 	}
 
 	if got.Type != "emails:send" {
@@ -60,18 +60,18 @@ func TestToWorkflowJob_MapsPayloadAndOptions(t *testing.T) {
 	}
 }
 
-func TestToWorkflowJob_PreservesNilPayload(t *testing.T) {
-	got, err := toWorkflowJob(NewJob("job:nil"))
+func TestToLegacyJob_PreservesNilPayload(t *testing.T) {
+	got, err := toLegacyJob(NewJob("job:nil"))
 	if err != nil {
-		t.Fatalf("toWorkflowJob error: %v", err)
+		t.Fatalf("toLegacyJob error: %v", err)
 	}
 	if got.Payload != nil {
 		t.Fatalf("payload=%T expected nil", got.Payload)
 	}
 }
 
-func TestToWorkflowJob_ValidationError(t *testing.T) {
-	if _, err := toWorkflowJob(NewJob("bad").Retry(-1)); err == nil {
+func TestToLegacyJob_ValidationError(t *testing.T) {
+	if _, err := toLegacyJob(NewJob("bad").Retry(-1)); err == nil {
 		t.Fatal("expected validation error")
 	}
 }

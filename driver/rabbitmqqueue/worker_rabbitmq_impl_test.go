@@ -320,7 +320,7 @@ func TestRabbitMQWorker_ProcessDeliveryBranches(t *testing.T) {
 		if events[0].JobType != "monitoring:check" {
 			t.Fatalf("expected unwrapped observed job type, got %q", events[0].JobType)
 		}
-		if events[0].DispatchID != "dsp_rabbit" || events[0].JobID != "job_rabbit" || events[0].BatchID != "bat_rabbit" {
+		if events[0].DispatchID != "dsp_rabbit" || events[0].JobID != "job_rabbit" {
 			t.Fatalf("expected correlated rabbitmq event, got %+v", events[0])
 		}
 	})

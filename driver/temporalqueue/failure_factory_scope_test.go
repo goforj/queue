@@ -124,16 +124,14 @@ func TestFailureFactoryScopePreservesTaskAndClientBoundaries(t *testing.T) {
 	}
 }
 
-// TestFailureFactoryPolicyIsPrivateToWorkersAndReplay verifies real resource wiring without changing its public binding client.
-func TestFailureFactoryPolicyIsPrivateToWorkersAndReplay(t *testing.T) {
-	history, definition := recordedJournalFixture(t)
+// TestFailureFactoryPolicyIsPrivateToWorkers verifies real resource wiring without changing its public binding client.
+func TestFailureFactoryPolicyIsPrivateToWorkers(t *testing.T) {
 	protected, err := NewProtectedFailureConverter(newFailureProtectionFixture(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	factory := &failureFactoryScopeFixture{ProtectedFailureConverter: protected, mode: "success"}
 	cfg := testConfig()
-	cfg.DefaultQueue = definition.Queue
 	cfg.ClientOptions.FailureConverter = factory
 	q, err := NewWithConfig(cfg)
 	if err != nil {
@@ -152,30 +150,9 @@ func TestFailureFactoryPolicyIsPrivateToWorkersAndReplay(t *testing.T) {
 	if !options.FailureConverter.(*guardedFailureConverter).workflowTask {
 		t.Fatal("SDK worker lost workflow-task factory policy")
 	}
-	replay, err := NewWorkflowReplayer(q)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if binding.workflowTask {
-		t.Fatal("replayer mutated shared binding policy")
-	}
-	if err := replay.ReplayWorkflowHistory(nil, history); err != nil {
-		t.Fatal("valid retained history failed replay", err)
-	}
 	factory.mode = "panic"
-	_, aborted := captureFailureFactoryBinding(binding, converter.WorkflowSerializationContext{Namespace: "default", WorkflowID: definition.ID})
+	_, aborted := captureFailureFactoryBinding(binding, converter.WorkflowSerializationContext{Namespace: "default", WorkflowID: "dispatch"})
 	if aborted != nil {
 		t.Fatal("public client factory rejection became a panic", aborted)
-	}
-	rejected := func() (failed bool) {
-		defer func() {
-			if recover() != nil {
-				failed = true
-			}
-		}()
-		return replay.ReplayWorkflowHistory(nil, history) != nil
-	}()
-	if !rejected {
-		t.Fatal("retained history replay accepted a rejected failure factory")
 	}
 }

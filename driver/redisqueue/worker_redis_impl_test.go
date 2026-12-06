@@ -348,7 +348,7 @@ func TestRedisWorker_ProcessEventsUnwrapBusEnvelopeJobType(t *testing.T) {
 		if event.JobType != "monitoring:check" {
 			t.Fatalf("expected unwrapped observed job type, got %q", event.JobType)
 		}
-		if event.DispatchID != "dsp_redis" || event.JobID != "job_redis" || event.ChainID != "chn_redis" {
+		if event.DispatchID != "dsp_redis" || event.JobID != "job_redis" {
 			t.Fatalf("expected correlated redis event, got %+v", event)
 		}
 	}

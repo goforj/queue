@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/goforj/queue"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/serviceerror"
@@ -59,8 +60,8 @@ func TestAcceptanceRetainsUncertaintyAcrossRetries(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c := &acceptanceClient{errors: errs}
 			b := backend{clientBinding: &ClientBinding{client: c}, workflowQueue: "queue"}
-			input := delivery{Type: "original"}
-			if err := b.acceptWorkflow(t.Context(), "stable", jobWorkflowType, input); !errors.Is(err, ErrAcceptanceUnknown) {
+			input := delivery{Type: "original", Metadata: queue.DriverJobMetadata{DispatchID: "stable"}}
+			if err := b.acceptJob(t.Context(), input); !errors.Is(err, ErrAcceptanceUnknown) {
 				t.Fatalf("lost uncertainty %v", err)
 			}
 			if !reflect.DeepEqual(c.ids, []string{"stable", "stable"}) || !reflect.DeepEqual(c.inputs[0], c.inputs[1]) {
@@ -72,7 +73,7 @@ func TestAcceptanceRetainsUncertaintyAcrossRetries(t *testing.T) {
 
 // TestAcceptanceReconcilesOnlyMatchingRetainedInput rejects collisions and keeps unreadable history unresolved.
 func TestAcceptanceReconcilesOnlyMatchingRetainedInput(t *testing.T) {
-	input := delivery{Version: 1, Type: "original"}
+	input := delivery{Version: 1, Type: "original", Metadata: queue.DriverJobMetadata{DispatchID: "stable"}}
 	payload, err := converter.GetDefaultDataConverter().ToPayloads(input)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestAcceptanceReconcilesOnlyMatchingRetainedInput(t *testing.T) {
 			}
 			c := &acceptanceClient{service: service}
 			b := backend{workflowQueue: "queue", clientBinding: &ClientBinding{client: c, options: client.Options{Namespace: "default", DataConverter: dc}}}
-			err := b.reconcileWorkflow(t.Context(), "stable", "run", jobWorkflowType, expected)
+			err := b.reconcileJob(t.Context(), "run", expected)
 			if scenario == "matching" && err != nil {
 				t.Fatal(err)
 			}

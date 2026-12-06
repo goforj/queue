@@ -11,11 +11,11 @@ func TestDriverUniqueKeyGoldenVector(t *testing.T) {
 	}
 	envelope := NewJob("bus:job").Payload([]byte(`{"schema_version":1,"dispatch_id":"volatile","job_id":"volatile","job":{"type":"reports:build","payload":"eyJpZCI6MX0="}}`))
 	if got := DriverUniqueKey(envelope, "critical"); got != want {
-		t.Fatalf("workflow unique key = %q, want golden %q", got, want)
+		t.Fatalf("job unique key = %q, want golden %q", got, want)
 	}
 }
 
-// TestDriverUniqueKeyEmptyPayloadGoldenVector pins the compatibility normalization required when direct jobs replace workflow envelopes.
+// TestDriverUniqueKeyEmptyPayloadGoldenVector pins the compatibility normalization required when direct jobs replace legacy envelopes.
 func TestDriverUniqueKeyEmptyPayloadGoldenVector(t *testing.T) {
 	const want = "v1:c61e4fa70176e7ae023e4aae041317dbc8c8503b1ab07f9062cbfbcae1c328c7"
 	jobs := []Job{
@@ -40,7 +40,7 @@ func TestDriverUniqueKeyExcludesWorkflowCorrelationAndPolicy(t *testing.T) {
 	firstKey := DriverUniqueKey(first, "critical")
 	secondKey := DriverUniqueKey(second, "critical")
 	if firstKey == "" || firstKey != secondKey {
-		t.Fatalf("volatile workflow fields changed identity: %q != %q", firstKey, secondKey)
+		t.Fatalf("volatile correlation fields changed identity: %q != %q", firstKey, secondKey)
 	}
 	if firstKey == DriverUniqueKey(second, "default") {
 		t.Fatal("queue scope did not change identity")

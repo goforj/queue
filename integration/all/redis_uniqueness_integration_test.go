@@ -12,7 +12,7 @@ import (
 	"github.com/goforj/queue/integration/testenv"
 )
 
-// TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart verifies workflow uniqueness is shared by independent Redis producers and outlives their clients.
+// TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart verifies job uniqueness is shared by independent Redis producers and outlives their clients.
 func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")

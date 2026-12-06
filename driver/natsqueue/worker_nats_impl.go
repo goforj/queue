@@ -308,12 +308,11 @@ func (w *natsWorker) observeRepublishFailure(ctx context.Context, message natsMe
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    message.Attempt,
-		MaxRetry:   message.MaxRetry,
-		Err:        err,
-		Time:       time.Now(),
+
+		Attempt:  message.Attempt,
+		MaxRetry: message.MaxRetry,
+		Err:      err,
+		Time:     time.Now(),
 	})
 }
 

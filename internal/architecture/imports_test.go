@@ -11,21 +11,13 @@ import (
 	"testing"
 )
 
-// TestWorkflowDependencyDirection keeps the internal workflow engine independent from root public packages.
-func TestWorkflowDependencyDirection(t *testing.T) {
-	repository := repositoryRoot(t)
-	assertProductionImportsExclude(t, filepath.Join(repository, "internal", "workflow"), map[string]struct{}{
-		"github.com/goforj/queue":           {},
-		"github.com/goforj/queue/queuecore": {},
-	})
-}
-
 // TestJobDependencyDirection keeps ordinary execution independent of orchestration and root adapters.
 func TestJobDependencyDirection(t *testing.T) {
 	repository := repositoryRoot(t)
 	assertProductionImportsExclude(t, filepath.Join(repository, "internal", "job"), map[string]struct{}{
 		"github.com/goforj/queue":                      {},
 		"github.com/goforj/queue/queuecore":            {},
+		"github.com/goforj/workflow":                   {},
 		"github.com/goforj/queue/internal/workflow":    {},
 		"github.com/goforj/queue/internal/runtimehook": {},
 	})

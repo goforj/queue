@@ -169,7 +169,8 @@ go_version_at_least() {
 module_is_excluded() {
   local dir="$1"
   local excluded
-  for excluded in "${EXCLUDES[@]}"; do
+  # Bash 3.2 treats empty arrays as unset under nounset.
+  for excluded in ${EXCLUDES[@]+"${EXCLUDES[@]}"}; do
     if [[ "$dir" == "$excluded" ]] || [[ "$dir" == "$excluded/"* ]]; then
       return 0
     fi

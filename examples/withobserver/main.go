@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	// WithObserver installs one observer for queue, worker, and workflow lifecycle events.
+	// WithObserver installs one observer for queue and worker lifecycle events.
 
 	// Example: observe all queue activity
 	observer := queue.ObserverFunc(func(_ context.Context, event queue.Event) {

@@ -2,8 +2,6 @@ package temporalqueue
 
 import (
 	"errors"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/workflow"
 	"math"
 	"time"
 )
@@ -68,18 +66,4 @@ func (d *delivery) resolve(defaultTimeout time.Duration) error {
 	d.DefaultTimeout = defaultTimeout
 	d.Resolved = policy
 	return nil
-}
-
-// awaitDeliveryDelay cancels only an unelapsed timer when journal authority is lost, never an accepted activity.
-func awaitDeliveryDelay(ctx workflow.Context, delay time.Duration, broken func() bool) error {
-	timerCtx, cancel := workflow.WithCancel(ctx)
-	defer cancel()
-	timer := workflow.NewTimer(timerCtx, delay)
-	if err := workflow.Await(ctx, func() bool { return timer.IsReady() || broken() }); err != nil {
-		return err
-	}
-	if broken() {
-		return temporal.NewCanceledError()
-	}
-	return timer.Get(ctx, nil)
 }

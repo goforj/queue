@@ -1,4 +1,3 @@
-// Package temporalqueue integrates queue jobs and portable workflows with
-// Temporal, while exposing the resource's actual SDK client and registrations.
-// Its framework-owned workflow names and journal records are versioned protocol.
+// Package temporalqueue transports ordinary queue jobs through Temporal.
+// Private versioned workflow and activity types preserve durable job execution.
 package temporalqueue

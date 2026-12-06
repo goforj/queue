@@ -348,7 +348,7 @@ func TestSQSWorker_RepublishFailureUnwrapsBusEnvelopeJobType(t *testing.T) {
 	if events[0].JobType != "monitoring:check" {
 		t.Fatalf("expected unwrapped observed job type, got %q", events[0].JobType)
 	}
-	if events[0].DispatchID != "dsp_sqs" || events[0].JobID != "job_sqs" || events[0].BatchID != "bat_sqs" {
+	if events[0].DispatchID != "dsp_sqs" || events[0].JobID != "job_sqs" {
 		t.Fatalf("expected correlated sqs event, got %+v", events[0])
 	}
 }

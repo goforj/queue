@@ -21,7 +21,6 @@ func TestReadmeManualSnippetsCompile(t *testing.T) {
 	// including context-first dispatch and handler signatures.
 	_ = []any{
 		compileQuickStartQueueSnippet,
-		compileQuickStartWorkflowSnippet,
 		compileRunAsWorkerServiceSnippet,
 		compileJobBuilderOptionsSnippet,
 		compileMiddlewareSnippet,
@@ -80,32 +79,6 @@ func compileQuickStartQueueSnippet(q *queue.Queue) {
 		queue.NewJob("emails:send").
 			Payload(EmailPayload{To: "user@example.com"}),
 	)
-}
-
-// compileQuickStartWorkflowSnippet pins the workflow quick start to the supported builder signatures.
-func compileQuickStartWorkflowSnippet(q *queue.Queue) {
-	q, _ = queue.NewWorkerpool(queue.WithWorkers(2))
-
-	type EmailPayload struct {
-		ID int `json:"id"`
-	}
-
-	q.Register("reports:generate", func(context.Context, queue.Message) error { return nil })
-	q.Register("reports:upload", func(_ context.Context, m queue.Message) error {
-		var payload EmailPayload
-		return m.Bind(&payload)
-	})
-	q.Register("users:notify_report_ready", func(context.Context, queue.Message) error { return nil })
-
-	_ = q.StartWorkers(context.Background())
-	defer q.Shutdown(context.Background())
-
-	chainID, _ := q.Chain(
-		queue.NewJob("reports:generate").Payload(map[string]any{"report_id": "rpt_123"}),
-		queue.NewJob("reports:upload").Payload(EmailPayload{ID: 123}),
-		queue.NewJob("users:notify_report_ready").Payload(map[string]any{"user_id": 123}),
-	).OnQueue("critical").Dispatch(context.Background())
-	_ = chainID
 }
 
 // compileRunAsWorkerServiceSnippet pins the worker-service example to the supported lifecycle signatures.

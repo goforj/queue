@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	// WithMiddleware appends queue workflow middleware.
+	// WithMiddleware appends queue job middleware.
 
 	// Example: middleware
 	mw := queue.MiddlewareFunc(func(ctx context.Context, m queue.Message, next queue.Next) error {

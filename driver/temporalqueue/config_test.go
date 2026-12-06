@@ -142,7 +142,7 @@ func TestWorkerTopologyRejectsUnsafePolicies(t *testing.T) {
 			}
 		})
 	}
-	for name, option := range map[string]queue.Option{"store": queue.WithStore(nil), "clock": queue.WithClock(nil), "resource": queue.WithResourceID("scope"), "legacy": queue.WithLegacyDirectEnvelope(), "capacity": queue.WithWorkers(0)} {
+	for name, option := range map[string]queue.Option{"clock": queue.WithClock(nil), "legacy": queue.WithLegacyDirectEnvelope(), "capacity": queue.WithWorkers(0)} {
 		t.Run(name, func(t *testing.T) {
 			if q, err := NewWithConfig(testConfig(), option); err == nil {
 				_ = q.Shutdown(t.Context())

@@ -34,7 +34,7 @@ func TestWithObserverReceivesEveryEventLayer(t *testing.T) {
 		EventDispatchStarted: EventLayerQueue,
 		EventEnqueueAccepted: EventLayerQueue,
 		EventProcessStarted:  EventLayerWorker,
-		EventJobStarted:      EventLayerWorkflow,
+		EventJobStarted:      EventLayerJob,
 	}
 	for kind, layer := range required {
 		event, ok := findEvent(events, kind)

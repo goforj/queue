@@ -54,10 +54,10 @@ func TestDeliveryMetadataContext(t *testing.T) {
 	}
 }
 
-// TestContinuationScope verifies drain permission is runtime-owned, explicit, expiring, and nil-context safe.
-func TestContinuationScope(t *testing.T) {
-	first := NewContinuationScope()
-	second := NewContinuationScope()
+// TestDispatchScope verifies drain permission is runtime-owned, explicit, expiring, and nil-context safe.
+func TestDispatchScope(t *testing.T) {
+	first := NewDispatchScope()
+	second := NewDispatchScope()
 	if first.Owns(nil) || first.Owns(context.Background()) {
 		t.Fatal("unmarked context unexpectedly belonged to a continuation scope")
 	}
@@ -76,17 +76,17 @@ func TestContinuationScope(t *testing.T) {
 func TestPreserveDeliveryContext(t *testing.T) {
 	type contextKey struct{}
 	key := contextKey{}
-	first := NewContinuationScope()
-	second := NewContinuationScope()
-	replacementScope := NewContinuationScope()
+	first := NewDispatchScope()
+	second := NewDispatchScope()
+	replacementScope := NewDispatchScope()
 	wantProvenance := DeliveryProvenance{GenerationID: "generation-source", RecoveredGenerationID: "generation-old", Recovered: true}
 	wantAttempt := DeliveryAttempt{Number: 2, MaxRetry: 4}
 	wantMetadata := DeliveryMetadata{
 		SchemaVersion: DeliveryMetadataVersion,
 		DispatchID:    "dispatch-source",
 		JobID:         "job-source",
-		ChainID:       "chain-source",
-		Queue:         "critical",
+
+		Queue: "critical",
 	}
 
 	source, cancelSource := context.WithCancel(context.WithValue(context.Background(), key, "source"))
@@ -255,20 +255,5 @@ func TestAttemptErrorMarkers(t *testing.T) {
 	}
 	if Uncommitted(uncommitted) != uncommitted {
 		t.Fatal("Uncommitted must be idempotent")
-	}
-}
-
-// TestIndependentExecutionMarkerIsConsumed preserves cancellation for application-created descendant jobs.
-func TestIndependentExecutionMarkerIsConsumed(t *testing.T) {
-	publication, cancelPublication := context.WithCancel(t.Context())
-	execution := DeliveryExecutionContext(WithIndependentExecution(publication))
-	cancelPublication()
-	if err := execution.Err(); err != nil {
-		t.Fatalf("accepted execution canceled: %v", err)
-	}
-	child, cancelChild := context.WithCancel(execution)
-	cancelChild()
-	if err := DeliveryExecutionContext(child).Err(); err == nil {
-		t.Fatal("publication marker leaked into ordinary descendant")
 	}
 }

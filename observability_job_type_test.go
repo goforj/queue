@@ -21,10 +21,10 @@ func TestResolveObservedJobType(t *testing.T) {
 		}
 	})
 
-	t.Run("other bus wrappers also unwrap", func(t *testing.T) {
+	t.Run("retired delivery types stay opaque", func(t *testing.T) {
 		got := ResolveObservedJobType("bus:batch:job", []byte(`{"schema_version":1,"job":{"type":"reports:build"}}`))
-		if got != "reports:build" {
-			t.Fatalf("expected unwrapped batch job type, got %q", got)
+		if got != "bus:batch:job" {
+			t.Fatalf("expected retired delivery type, got %q", got)
 		}
 	})
 
@@ -78,7 +78,7 @@ func TestResolveObservedJobMetadata(t *testing.T) {
 	if metadata.JobType != "monitoring:check" {
 		t.Fatalf("job type = %q, want monitoring:check", metadata.JobType)
 	}
-	if metadata.DispatchID != "dsp_1" || metadata.JobID != "job_1" || metadata.ChainID != "chn_1" || metadata.BatchID != "bat_1" {
+	if metadata.DispatchID != "dsp_1" || metadata.JobID != "job_1" {
 		t.Fatalf("correlation metadata is incomplete: %+v", metadata)
 	}
 	wantKey := ResolveObservedJobMetadata("monitoring:check", []byte(`{"id":1}`)).JobKey
@@ -99,58 +99,6 @@ func TestResolveObservedJobMetadata(t *testing.T) {
 	unknownVersion := ResolveObservedJobMetadata("bus:job", []byte(`{"schema_version":2,"dispatch_id":"spoofed","job":{"type":"monitoring:check"}}`))
 	if unknownVersion.JobType != "bus:job" || unknownVersion.DispatchID != "" || unknownVersion.JobID != "" {
 		t.Fatalf("unknown schema decoded metadata: %+v", unknownVersion)
-	}
-}
-
-// TestResolveObservedJobMetadataInternalTypes locks decoding to the four version-one workflow envelopes already on the wire.
-func TestResolveObservedJobMetadataInternalTypes(t *testing.T) {
-	tests := []struct {
-		name      string
-		jobType   string
-		payload   string
-		wantType  string
-		wantChain string
-		wantBatch string
-	}{
-		{
-			name:     "direct job",
-			jobType:  "bus:job",
-			payload:  `{"schema_version":1,"dispatch_id":"dsp_direct","job_id":"job_direct","job":{"type":"reports:build","payload":"e30="}}`,
-			wantType: "reports:build",
-		},
-		{
-			name:      "chain node",
-			jobType:   "bus:chain:node",
-			payload:   `{"schema_version":1,"dispatch_id":"dsp_chain","job_id":"job_chain","chain_id":"chn_1","job":{"type":"reports:build","payload":"e30="}}`,
-			wantType:  "reports:build",
-			wantChain: "chn_1",
-		},
-		{
-			name:      "batch job",
-			jobType:   "bus:batch:job",
-			payload:   `{"schema_version":1,"dispatch_id":"dsp_batch","job_id":"job_batch","batch_id":"bat_1","job":{"type":"reports:build","payload":"e30="}}`,
-			wantType:  "reports:build",
-			wantBatch: "bat_1",
-		},
-		{
-			name:      "callback without application job",
-			jobType:   "bus:callback",
-			payload:   `{"schema_version":1,"dispatch_id":"dsp_callback","job_id":"job_callback","batch_id":"bat_1","job":{}}`,
-			wantType:  "bus:callback",
-			wantBatch: "bat_1",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			metadata := ResolveObservedJobMetadata(test.jobType, []byte(test.payload))
-			if metadata.JobType != test.wantType || metadata.DispatchID == "" || metadata.JobID == "" {
-				t.Fatalf("decoded metadata = %+v, want type %q and correlation IDs", metadata, test.wantType)
-			}
-			if metadata.ChainID != test.wantChain || metadata.BatchID != test.wantBatch {
-				t.Fatalf("workflow correlation = chain:%q batch:%q, want chain:%q batch:%q", metadata.ChainID, metadata.BatchID, test.wantChain, test.wantBatch)
-			}
-		})
 	}
 }
 

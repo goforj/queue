@@ -13,7 +13,7 @@ type dispatchAcceptance struct {
 	callbacks []func()
 }
 
-// ensureDispatchAcceptance shares one acceptance boundary across observation, delivery, and orchestration adapters.
+// ensureDispatchAcceptance lets dispatch and observation use the same acceptance result.
 func ensureDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAcceptance) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -25,7 +25,7 @@ func ensureDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAc
 	return context.WithValue(ctx, dispatchAcceptanceContextKey{}, acceptance), acceptance
 }
 
-// newDispatchAcceptance starts an independent boundary so nested workflow dispatches cannot reuse their parent's accepted state.
+// newDispatchAcceptance starts an independent boundary so nested job dispatches cannot reuse their parent's accepted state.
 func newDispatchAcceptance(ctx context.Context) (context.Context, *dispatchAcceptance) {
 	if ctx == nil {
 		ctx = context.Background()

@@ -44,7 +44,7 @@ func TestResolvePolicyPreservesExplicitBoundedDefaults(t *testing.T) {
 
 // TestDeliveryRejectsLossyWireIdentifiers prevents serialization from changing a validated logical identity.
 func TestDeliveryRejectsLossyWireIdentifiers(t *testing.T) {
-	for _, scenario := range []string{"type", "workflow queue", "activity queue", "dispatch", "job", "chain", "batch", "queue"} {
+	for _, scenario := range []string{"type", "workflow queue", "activity queue", "dispatch", "job", "queue"} {
 		t.Run(scenario, func(t *testing.T) {
 			d := delivery{Version: 1, Type: "job", WorkflowQueue: "route", ActivityQueue: "route", Metadata: busruntime.DeliveryMetadata{SchemaVersion: 1, DispatchID: "dispatch", JobID: "job", Queue: "route"}}
 			if err := d.resolve(time.Second); err != nil {
@@ -61,10 +61,6 @@ func TestDeliveryRejectsLossyWireIdentifiers(t *testing.T) {
 				d.Metadata.DispatchID = "dispatch\xff"
 			case "job":
 				d.Metadata.JobID = "job\xff"
-			case "chain":
-				d.Metadata.ChainID = "chain\xff"
-			case "batch":
-				d.Metadata.BatchID = "batch\xff"
 			case "queue":
 				d.Metadata.Queue = "queue\xff"
 			}

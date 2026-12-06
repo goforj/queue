@@ -19,16 +19,15 @@ func init() {
 	runtimehook.ExtractRuntimeFromQueue = extractRuntimeFromQueueHook
 }
 
-// buildQueueFromDriverHook retains built-in coordination for compatibility callers.
+// buildQueueFromDriverHook constructs the ordinary driver runtime for bridge callers.
 func buildQueueFromDriverHook(cfgv any, observerv any, backendv any, workerFactoryv runtimehook.WorkerFactory, optsv []any) (any, error) {
 	return buildQueueFromDescriptorHook(cfgv, observerv, runtimehook.Descriptor{
 		Backend:       backendv,
 		WorkerFactory: workerFactoryv,
-		WorkflowMode:  runtimehook.WorkflowBuiltIn,
 	}, optsv)
 }
 
-// buildQueueFromDescriptorHook validates mode and ownership before attaching capabilities.
+// buildQueueFromDescriptorHook validates driver identity and ownership before attaching capabilities.
 func buildQueueFromDescriptorHook(cfgv any, observerv any, descriptor runtimehook.Descriptor, optsv []any) (any, error) {
 	cfg, ok := cfgv.(Config)
 	if !ok {
@@ -98,22 +97,10 @@ func extractRuntimeFromQueueHook(qv any) (any, error) {
 	return q.q, nil
 }
 
-// validateDriverDescriptor rejects ambiguous authority before installing any delivery routes.
+// validateDriverDescriptor rejects a mismatched driver identity before installing any delivery routes.
 func validateDriverDescriptor(cfg Config, backend driverQueueBackend, descriptor runtimehook.Descriptor) error {
 	if cfg.Driver != backend.Driver() {
 		return fmt.Errorf("driver descriptor identity %q does not match backend %q", cfg.Driver, backend.Driver())
-	}
-	switch descriptor.WorkflowMode {
-	case runtimehook.WorkflowBuiltIn, runtimehook.WorkflowUnsupported:
-		if descriptor.NewCoordinator != nil {
-			return fmt.Errorf("workflow mode %q cannot supply a native coordinator", descriptor.WorkflowMode)
-		}
-	case runtimehook.WorkflowNative:
-		if descriptor.NewCoordinator == nil {
-			return fmt.Errorf("native workflow mode requires a coordinator factory")
-		}
-	default:
-		return fmt.Errorf("driver descriptor requires an explicit workflow mode, got %q", descriptor.WorkflowMode)
 	}
 	return nil
 }

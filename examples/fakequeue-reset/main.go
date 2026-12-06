@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	// Reset clears direct dispatches and all workflow records through every fake view.
+	// Reset clears recorded dispatches.
 
 	// Example: reset records
 	fake := queue.NewFake()

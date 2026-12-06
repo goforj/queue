@@ -3,6 +3,7 @@ package queue_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/goforj/queue"
@@ -78,4 +79,24 @@ func assertEventKinds(t *testing.T, events []queue.Event, want []queue.EventKind
 			t.Fatalf("event kinds = %v, want %v", got, want)
 		}
 	}
+}
+
+// retryEventRecorder keeps ordinary dispatch assertions safe when observers execute concurrently.
+type retryEventRecorder struct {
+	mu     sync.Mutex
+	events []queue.Event
+}
+
+// Observe records one unified event.
+func (r *retryEventRecorder) Observe(_ context.Context, event queue.Event) {
+	r.mu.Lock()
+	r.events = append(r.events, event)
+	r.mu.Unlock()
+}
+
+// snapshot isolates assertions from concurrent observer calls.
+func (r *retryEventRecorder) snapshot() []queue.Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]queue.Event(nil), r.events...)
 }

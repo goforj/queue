@@ -277,12 +277,11 @@ func (w *rabbitMQWorker) observeRepublishFailure(ctx context.Context, message ra
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    message.Attempt,
-		MaxRetry:   message.MaxRetry,
-		Err:        err,
-		Time:       time.Now(),
+
+		Attempt:  message.Attempt,
+		MaxRetry: message.MaxRetry,
+		Err:      err,
+		Time:     time.Now(),
 	})
 }
 
@@ -297,12 +296,11 @@ func (w *rabbitMQWorker) observeSettlementFailure(ctx context.Context, message r
 		JobKey:     metadata.JobKey,
 		DispatchID: metadata.DispatchID,
 		JobID:      metadata.JobID,
-		ChainID:    metadata.ChainID,
-		BatchID:    metadata.BatchID,
-		Attempt:    message.Attempt,
-		MaxRetry:   message.MaxRetry,
-		Err:        err,
-		Time:       time.Now(),
+
+		Attempt:  message.Attempt,
+		MaxRetry: message.MaxRetry,
+		Err:      err,
+		Time:     time.Now(),
 	})
 }
 

@@ -13,7 +13,7 @@ import (
 func main() {
 	// New creates the high-level Queue API based on Config.Driver.
 
-	// Example: create a queue and dispatch a workflow-capable job
+	// Example: create a queue and dispatch a job
 	q, err := queue.New(queue.Config{Driver: queue.DriverWorkerpool})
 	if err != nil {
 		return

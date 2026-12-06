@@ -104,20 +104,6 @@ func TestQueueErrorContract_UnsupportedCapabilities(t *testing.T) {
 	}
 }
 
-func TestQueueErrorContract_WorkflowNotFound(t *testing.T) {
-	q, err := NewSync()
-	if err != nil {
-		t.Fatalf("new sync queue: %v", err)
-	}
-
-	if _, err := q.FindChain(context.Background(), "missing-chain"); !errors.Is(err, ErrWorkflowNotFound) {
-		t.Fatalf("expected ErrWorkflowNotFound for chain lookup, got %v", err)
-	}
-	if _, err := q.FindBatch(context.Background(), "missing-batch"); !errors.Is(err, ErrWorkflowNotFound) {
-		t.Fatalf("expected ErrWorkflowNotFound for batch lookup, got %v", err)
-	}
-}
-
 func TestQueueErrorContract_Constructors(t *testing.T) {
 	t.Run("unsupported_driver", func(t *testing.T) {
 		_, err := New(Config{Driver: Driver("nope")})
@@ -181,53 +167,6 @@ func TestQueueErrorContract_RuntimeDispatchInputValidation(t *testing.T) {
 		}
 		if !strings.Contains(err.Error(), "dispatch job type could not be inferred") {
 			t.Fatalf("expected uninferable job type message, got %v", err)
-		}
-	})
-}
-
-func TestQueueErrorContract_WorkflowBuilderValidation(t *testing.T) {
-	q, err := NewSync()
-	if err != nil {
-		t.Fatalf("new sync queue: %v", err)
-	}
-
-	t.Run("chain_requires_jobs", func(t *testing.T) {
-		_, err := q.Chain().Dispatch(context.Background())
-		if err == nil {
-			t.Fatal("expected chain requires jobs error")
-		}
-		if !strings.Contains(err.Error(), "chain requires at least one job") {
-			t.Fatalf("expected chain requires jobs message, got %v", err)
-		}
-	})
-
-	t.Run("batch_requires_jobs", func(t *testing.T) {
-		_, err := q.Batch().Dispatch(context.Background())
-		if err == nil {
-			t.Fatal("expected batch requires jobs error")
-		}
-		if !strings.Contains(err.Error(), "batch requires at least one job") {
-			t.Fatalf("expected batch requires jobs message, got %v", err)
-		}
-	})
-
-	t.Run("chain_invalid_job", func(t *testing.T) {
-		_, err := q.Chain(NewJob("")).Dispatch(context.Background())
-		if err == nil {
-			t.Fatal("expected chain invalid job error")
-		}
-		if !strings.Contains(err.Error(), "job type is required") {
-			t.Fatalf("expected chain invalid job message, got %v", err)
-		}
-	})
-
-	t.Run("batch_invalid_job", func(t *testing.T) {
-		_, err := q.Batch(NewJob("")).Dispatch(context.Background())
-		if err == nil {
-			t.Fatal("expected batch invalid job error")
-		}
-		if !strings.Contains(err.Error(), "job type is required") {
-			t.Fatalf("expected batch invalid job message, got %v", err)
 		}
 	})
 }

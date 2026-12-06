@@ -93,7 +93,7 @@ func newSyncQueue() queueBackend {
 // New creates the high-level Queue API based on Config.Driver.
 // @group Constructors
 //
-// Example: create a queue and dispatch a workflow-capable job
+// Example: create a queue and dispatch a job
 //
 //	q, err := queue.New(queue.Config{Driver: queue.DriverWorkerpool})
 //	if err != nil {
@@ -172,16 +172,16 @@ func newRuntimeWithObserver(cfg Config, observer Observer) (queueRuntime, error)
 			common:  common,
 			runtime: runtime,
 			nativeQueueRuntimeState: &nativeQueueRuntimeState{
-				registered:   make(map[string]Handler),
-				continuation: busruntime.NewContinuationScope(),
+				registered:     make(map[string]Handler),
+				dispatchPermit: busruntime.NewDispatchScope(),
 			},
 		}, nil
 	}
 	return &externalQueueRuntime{
 		common: common,
 		externalQueueRuntimeState: &externalQueueRuntimeState{
-			registered:   make(map[string]Handler),
-			continuation: busruntime.NewContinuationScope(),
+			registered:     make(map[string]Handler),
+			dispatchPermit: busruntime.NewDispatchScope(),
 		},
 	}, nil
 }
@@ -220,7 +220,7 @@ type nativeQueueRuntimeState struct {
 	start                *runtimeStartAttempt
 	shutdown             *runtimeShutdownAttempt
 	operations           runtimeOperationState
-	continuation         *busruntime.ContinuationScope
+	dispatchPermit       *busruntime.DispatchScope
 	workers              int
 }
 
@@ -243,7 +243,7 @@ type externalQueueRuntimeState struct {
 	start               *runtimeStartAttempt
 	shutdown            *runtimeShutdownAttempt
 	operations          runtimeOperationState
-	continuation        *busruntime.ContinuationScope
+	dispatchPermit      *busruntime.DispatchScope
 	workers             int
 }
 
@@ -350,7 +350,7 @@ func (q *queueCommon) Driver() Driver {
 	return q.driver
 }
 
-// addObserver composes observers at construction time so queue and workflow layers publish to the same application sink.
+// addObserver composes observers at construction time so delivery and execution layers publish to the same application sink.
 func (q *queueCommon) addObserver(observer Observer) {
 	if q == nil || observer == nil {
 		return
@@ -363,7 +363,7 @@ func (q *queueCommon) addObserver(observer Observer) {
 	q.inner = newObservedQueue(q.inner, q.driver, q.observerSink)
 }
 
-// observer returns the composed application observer shared by execution and workflow adapters.
+// observer returns the composed application observer shared by delivery and execution.
 func (q *queueCommon) observer() Observer {
 	if q == nil || !observerHasRecipients(q.observerSink) {
 		return nil
@@ -518,7 +518,7 @@ func (q *nativeQueueRuntime) BusRegister(jobType string, handler busruntime.Hand
 		q.Register(jobType, nil)
 		return
 	}
-	scope := q.continuationScope()
+	scope := q.dispatchScope()
 	q.Register(jobType, func(ctx context.Context, job Job) error {
 		handlerCtx, release := withBusDeliveryContext(ctx, job, scope)
 		defer release()
@@ -531,7 +531,7 @@ func (q *externalQueueRuntime) BusRegister(jobType string, handler busruntime.Ha
 		q.Register(jobType, nil)
 		return
 	}
-	scope := q.continuationScope()
+	scope := q.dispatchScope()
 	q.Register(jobType, func(ctx context.Context, job Job) error {
 		handlerCtx, release := withBusDeliveryContext(ctx, job, scope)
 		defer release()
@@ -541,7 +541,7 @@ func (q *externalQueueRuntime) BusRegister(jobType string, handler busruntime.Ha
 
 // withBusDeliveryContext attaches physical attempt and correlation metadata to
 // one invocation while keeping both channels out of the application payload.
-func withBusDeliveryContext(ctx context.Context, job Job, scope *busruntime.ContinuationScope) (context.Context, func()) {
+func withBusDeliveryContext(ctx context.Context, job Job, scope *busruntime.DispatchScope) (context.Context, func()) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -575,7 +575,7 @@ func (q *externalQueueRuntime) BusDispatch(ctx context.Context, jobType string, 
 	return q.common.dispatchBusJob(ctx, jobType, payload, opts)
 }
 
-// BusDispatchDirect submits an ordinary application job without a workflow envelope.
+// BusDispatchDirect submits an ordinary application job using direct delivery.
 func (q *nativeQueueRuntime) BusDispatchDirect(ctx context.Context, jobType string, payload []byte, metadata busruntime.DeliveryMetadata, opts busruntime.JobOptions) error {
 	release, err := q.acquireOperation(ctx, true)
 	if err != nil {
@@ -585,7 +585,7 @@ func (q *nativeQueueRuntime) BusDispatchDirect(ctx context.Context, jobType stri
 	return q.common.dispatchDirectJob(ctx, jobType, payload, metadata, opts)
 }
 
-// BusDispatchDirect submits an ordinary application job without a workflow envelope.
+// BusDispatchDirect submits an ordinary application job using direct delivery.
 func (q *externalQueueRuntime) BusDispatchDirect(ctx context.Context, jobType string, payload []byte, metadata busruntime.DeliveryMetadata, opts busruntime.JobOptions) error {
 	release, err := q.acquireOperation(ctx, true)
 	if err != nil {
@@ -596,10 +596,10 @@ func (q *externalQueueRuntime) BusDispatchDirect(ctx context.Context, jobType st
 }
 
 // acquireOperation leases native backend resources through one complete operation.
-func (q *nativeQueueRuntime) acquireOperation(ctx context.Context, allowContinuation bool) (func(), error) {
+func (q *nativeQueueRuntime) acquireOperation(ctx context.Context, allowNestedDispatch bool) (func(), error) {
 	q.mu.Lock()
-	scope := q.continuationScopeLocked()
-	if q.closed || (q.draining && (!allowContinuation || !scope.Owns(ctx))) {
+	scope := q.dispatchScopeLocked()
+	if q.closed || (q.draining && (!allowNestedDispatch || !scope.Owns(ctx))) {
 		q.mu.Unlock()
 		return nil, ErrQueuerShuttingDown
 	}
@@ -618,10 +618,10 @@ func (q *nativeQueueRuntime) releaseOperation() {
 }
 
 // acquireOperation leases external producer resources through one complete operation.
-func (q *externalQueueRuntime) acquireOperation(ctx context.Context, allowContinuation bool) (func(), error) {
+func (q *externalQueueRuntime) acquireOperation(ctx context.Context, allowNestedDispatch bool) (func(), error) {
 	q.mu.Lock()
-	scope := q.continuationScopeLocked()
-	if q.closed || (q.draining && (!allowContinuation || !scope.Owns(ctx))) {
+	scope := q.dispatchScopeLocked()
+	if q.closed || (q.draining && (!allowNestedDispatch || !scope.Owns(ctx))) {
 		q.mu.Unlock()
 		return nil, ErrQueuerShuttingDown
 	}
@@ -639,34 +639,34 @@ func (q *externalQueueRuntime) releaseOperation() {
 	q.mu.Unlock()
 }
 
-// continuationScope returns the native runtime's stable permission owner.
-func (q *nativeQueueRuntime) continuationScope() *busruntime.ContinuationScope {
+// dispatchScope returns the native runtime's stable permission owner.
+func (q *nativeQueueRuntime) dispatchScope() *busruntime.DispatchScope {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.continuationScopeLocked()
+	return q.dispatchScopeLocked()
 }
 
-// continuationScopeLocked lazily initializes test-constructed native states while the lifecycle mutex is held.
-func (q *nativeQueueRuntime) continuationScopeLocked() *busruntime.ContinuationScope {
-	if q.continuation == nil {
-		q.continuation = busruntime.NewContinuationScope()
+// dispatchScopeLocked lazily initializes test-constructed native states while the lifecycle mutex is held.
+func (q *nativeQueueRuntime) dispatchScopeLocked() *busruntime.DispatchScope {
+	if q.dispatchPermit == nil {
+		q.dispatchPermit = busruntime.NewDispatchScope()
 	}
-	return q.continuation
+	return q.dispatchPermit
 }
 
-// continuationScope returns the external runtime's stable permission owner.
-func (q *externalQueueRuntime) continuationScope() *busruntime.ContinuationScope {
+// dispatchScope returns the external runtime's stable permission owner.
+func (q *externalQueueRuntime) dispatchScope() *busruntime.DispatchScope {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.continuationScopeLocked()
+	return q.dispatchScopeLocked()
 }
 
-// continuationScopeLocked lazily initializes test-constructed external states while the lifecycle mutex is held.
-func (q *externalQueueRuntime) continuationScopeLocked() *busruntime.ContinuationScope {
-	if q.continuation == nil {
-		q.continuation = busruntime.NewContinuationScope()
+// dispatchScopeLocked lazily initializes test-constructed external states while the lifecycle mutex is held.
+func (q *externalQueueRuntime) dispatchScopeLocked() *busruntime.DispatchScope {
+	if q.dispatchPermit == nil {
+		q.dispatchPermit = busruntime.NewDispatchScope()
 	}
-	return q.continuation
+	return q.dispatchPermit
 }
 
 // Register linearizes logical and physical state so an activating backend cannot consume a newly registered type without its handler.
@@ -884,7 +884,7 @@ func (q *nativeQueueRuntime) Shutdown(ctx context.Context) error {
 		err = q.runtime.DrainWorkers(ctx)
 	}
 	if err == nil {
-		// Worker drain expires every handler-issued continuation permit. A second
+		// Worker drain expires every handler-issued dispatch permit. A second
 		// operation snapshot is therefore stable and must finish before resources close.
 		q.mu.Lock()
 		idle = q.operations.idle
@@ -1202,7 +1202,7 @@ func wrapHandlerContext(decorator func(context.Context) context.Context, handler
 	}
 }
 
-// dispatchBusJob preserves workflow policy and logical identity while adapting onto the canonical root job.
+// dispatchBusJob preserves delivery policy and logical identity while adapting onto the canonical root job.
 func (q *queueCommon) dispatchBusJob(ctx context.Context, jobType string, payload []byte, opts busruntime.JobOptions) error {
 	ctx, acceptance := newDispatchAcceptance(ctx)
 	job := NewJob(jobType).Payload(payload)
@@ -1215,7 +1215,7 @@ func (q *queueCommon) dispatchBusJob(ctx context.Context, jobType string, payloa
 	if opts.Timeout > 0 {
 		job = job.Timeout(opts.Timeout)
 	}
-	// Workflow policy always owns the retry budget; omitting zero lets several backends invent a different default.
+	// The job always supplies the retry budget; omitting zero lets several backends invent a different default.
 	job = job.Retry(opts.Retry)
 	if opts.Backoff > 0 {
 		job = job.Backoff(opts.Backoff)
@@ -1236,7 +1236,7 @@ func (q *queueCommon) dispatchBusJob(ctx context.Context, jobType string, payloa
 }
 
 // dispatchDirectJob preserves direct application bytes while attaching
-// correlation through the driver metadata channel instead of a workflow envelope.
+// correlation through the driver metadata channel separate from the job payload.
 func (q *queueCommon) dispatchDirectJob(ctx context.Context, jobType string, payload []byte, metadata busruntime.DeliveryMetadata, opts busruntime.JobOptions) error {
 	ctx, acceptance := newDispatchAcceptance(ctx)
 	job := NewJob(jobType).Payload(payload)
@@ -1249,7 +1249,7 @@ func (q *queueCommon) dispatchDirectJob(ctx context.Context, jobType string, pay
 	if opts.Timeout > 0 {
 		job = job.Timeout(opts.Timeout)
 	}
-	// Direct workflow policy still owns an explicit zero retry budget.
+	// Direct delivery still supplies an explicit zero retry budget.
 	job = job.Retry(opts.Retry)
 	if opts.Backoff > 0 {
 		job = job.Backoff(opts.Backoff)

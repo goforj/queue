@@ -4,21 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"time"
-
-	"github.com/goforj/queue/busruntime"
 )
 
-// Handler processes one logical workflow delivery.
+// Handler processes one logical job delivery.
 type Handler func(ctx context.Context, j Context) error
 
-// Job describes one logical application job and its workflow delivery policy.
+// Job describes one logical application job and its delivery policy.
 type Job struct {
 	Type    string
 	Payload any
 	Options JobOptions
 }
 
-// NewJob creates a typed workflow job payload with optional fluent policy.
+// NewJob creates a typed job payload with optional fluent policy.
 func NewJob(jobType string, payload any) Job {
 	return Job{Type: jobType, Payload: payload}
 }
@@ -59,7 +57,7 @@ func (j Job) UniqueFor(ttl time.Duration) Job {
 	return j
 }
 
-// JobOptions carries queue delivery policy through the versioned workflow envelope.
+// JobOptions carries queue delivery policy through the versioned job envelope.
 type JobOptions struct {
 	Queue     string
 	Delay     time.Duration
@@ -74,14 +72,11 @@ type DispatchResult struct {
 	DispatchID string
 }
 
-// Context carries workflow correlation and isolated payload data into handlers and middleware.
+// Context carries job correlation and isolated payload data into handlers and middleware.
 type Context struct {
-	continuation  *busruntime.Continuation
 	SchemaVersion int
 	DispatchID    string
 	JobID         string
-	ChainID       string
-	BatchID       string
 	Attempt       int
 	JobType       string
 	payload       []byte
@@ -89,7 +84,7 @@ type Context struct {
 
 // NewContext reconstructs an engine message from correlation metadata and raw payload bytes.
 // The payload is copied because compatibility adapters may reuse their input buffers.
-func NewContext(schemaVersion int, dispatchID, jobID, chainID, batchID string, attempt int, jobType string, payload []byte) Context {
+func NewContext(schemaVersion int, dispatchID, jobID string, attempt int, jobType string, payload []byte) Context {
 	var isolatedPayload []byte
 	if payload != nil {
 		isolatedPayload = make([]byte, len(payload))
@@ -99,8 +94,6 @@ func NewContext(schemaVersion int, dispatchID, jobID, chainID, batchID string, a
 		SchemaVersion: schemaVersion,
 		DispatchID:    dispatchID,
 		JobID:         jobID,
-		ChainID:       chainID,
-		BatchID:       batchID,
 		Attempt:       attempt,
 		JobType:       jobType,
 		payload:       isolatedPayload,
@@ -120,18 +113,4 @@ func (c Context) PayloadBytes() []byte {
 // Bind unmarshals the job payload into dst.
 func (c Context) Bind(dst any) error {
 	return json.Unmarshal(c.payload, dst)
-}
-
-// Continuation returns an isolated value describing the immutable durable invocation.
-func (c Context) Continuation() (busruntime.Continuation, bool) {
-	if c.continuation == nil {
-		return busruntime.Continuation{}, false
-	}
-	return *c.continuation, true
-}
-
-// WithContinuation preserves a durable invocation through middleware model conversion.
-func (c Context) WithContinuation(value busruntime.Continuation) Context {
-	c.continuation = &value
-	return c
 }

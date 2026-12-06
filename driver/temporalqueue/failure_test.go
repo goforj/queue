@@ -11,8 +11,6 @@ import (
 	"go.temporal.io/api/failure/v1"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/testsuite"
-	"go.temporal.io/sdk/workflow"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -166,71 +164,5 @@ func TestAdapterMarkerSearchDoesNotTraverseNativeErrorGraphs(t *testing.T) {
 	failure := guarded.ErrorToFailure(native)
 	if failure.GetApplicationFailureInfo() == nil || native.visits != 0 {
 		t.Fatal("native aggregate was recursively inspected")
-	}
-}
-
-// journalFailureConverter exposes authoritative serialization rejection before the SDK's default fallback.
-type journalFailureConverter struct {
-	converter.DataConverter
-	failure error
-	calls   int
-}
-
-// DecodingLimits keeps the test adapter within the real binding's declared bounds.
-func (*journalFailureConverter) DecodingLimits() SerializationLimits {
-	return DefaultSerializationLimits()
-}
-
-// MaxEncodedOverhead reserves ordinary JSON payload metadata only.
-func (*journalFailureConverter) MaxEncodedOverhead() int { return 256 }
-
-// ToPayload rejects only journal publication so workflow argument decoding retains its normal SDK behavior.
-func (c *journalFailureConverter) ToPayload(value any) (*common.Payload, error) {
-	if _, ok := value.(journalDelta); ok {
-		c.calls++
-		return nil, c.failure
-	}
-	return c.DataConverter.ToPayload(value)
-}
-
-// TestJournalPublicationPreservesAuthoritativeFailureClass uses actual SDK memo encoding to retain availability and terminal input categories.
-func TestJournalPublicationPreservesAuthoritativeFailureClass(t *testing.T) {
-	for _, unavailable := range []bool{false, true} {
-		t.Run(fmt.Sprintf("unavailable=%t", unavailable), func(t *testing.T) {
-			rejection := errors.New("synthetic private codec failure")
-			expectedCalls := 1
-			expectedType := "goforj.invalid.v1"
-			if unavailable {
-				rejection = ErrAdapterUnavailable
-				expectedCalls = 3
-				expectedType = "goforj.adapter-unavailable.v1"
-			}
-			inner := &journalFailureConverter{DataConverter: converter.GetDefaultDataConverter(), failure: rejection}
-			dc, err := newGuardedConverter(inner, DefaultSerializationLimits(), newAdmission())
-			if err != nil {
-				t.Fatal(err)
-			}
-			fc, err := newGuardedFailureConverter(nil, dc, newAdmission())
-			if err != nil {
-				t.Fatal(err)
-			}
-			var suite testsuite.WorkflowTestSuite
-			env := suite.NewTestWorkflowEnvironment()
-			env.SetDataConverter(dc)
-			env.SetFailureConverter(fc)
-			var observed error
-			env.ExecuteWorkflow(func(ctx workflow.Context) error {
-				observed = publishJournal(ctx, journalDelta{Version: 1, Sequence: 1})
-				return observed
-			})
-			failure := fc.ErrorToFailure(observed)
-			app := failure.GetApplicationFailureInfo()
-			if observed == nil || inner.calls != expectedCalls || app == nil || app.Type != expectedType || app.NonRetryable == unavailable {
-				t.Fatalf("SDK erased authoritative rejection: calls=%d observed=%v failure=%+v", inner.calls, observed, failure)
-			}
-			if unavailable && !adapterUnavailable(observed) {
-				t.Fatal("key availability class was erased")
-			}
-		})
 	}
 }

@@ -13,7 +13,6 @@ import (
 
 func main() {
 	// Records returns isolated records for accepted direct dispatches.
-	// Chain and batch creation is available through ChainRecords and BatchRecords.
 
 	// Example: read records
 	fake := queue.NewFake()

@@ -123,7 +123,7 @@ func serverConfig(cfg Config, workers int) backend.Config {
 	return serverCfg
 }
 
-// redisAttemptIsFailure keeps workflow mutation and lease-recovery redelivery from consuming the application retry counter.
+// redisAttemptIsFailure keeps infrastructure and lease-recovery redelivery from consuming the application retry counter.
 func redisAttemptIsFailure(err error) bool {
 	return err != nil && !busruntime.IsUncommitted(err) && !errors.Is(err, backend.ErrLeaseExpired)
 }

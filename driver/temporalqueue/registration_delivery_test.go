@@ -8,8 +8,8 @@ import (
 
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/busruntime"
+	"github.com/goforj/queue/internal/job"
 	"github.com/goforj/queue/internal/runtimehook"
-	engine "github.com/goforj/queue/internal/workflow"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/taskqueue/v1"
@@ -41,11 +41,11 @@ func TestLateLogicalRegistrationPreservesExecutionOutcome(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			runtime := &logicalRegistrationBarrier{entered: make(chan struct{}), release: make(chan struct{})}
 			successes, failures, calls := 0, 0, 0
-			jobs, err := engine.NewJobs(runtime, engine.JobConfig{TranslateError: translateQueueError, PanicError: translateQueuePanic, Observer: engine.ObserverFunc(func(_ context.Context, event engine.Event) {
-				if event.Kind == engine.EventJobSucceeded {
+			jobs, err := job.NewJobs(runtime, job.JobConfig{TranslateError: translateQueueError, PanicError: translateQueuePanic, Observer: job.ObserverFunc(func(_ context.Context, event job.Event) {
+				if event.Kind == job.EventJobSucceeded {
 					successes++
 				}
-				if event.Kind == engine.EventJobFailed {
+				if event.Kind == job.EventJobFailed {
 					failures++
 				}
 			})})
@@ -56,7 +56,7 @@ func TestLateLogicalRegistrationPreservesExecutionOutcome(t *testing.T) {
 				registered := make(chan struct{})
 				go func() {
 					defer close(registered)
-					jobs.Register("business", func(context.Context, engine.Context) error {
+					jobs.Register("business", func(context.Context, job.Context) error {
 						calls++
 						switch mode {
 						case "retry":
@@ -93,7 +93,7 @@ func TestLateLogicalRegistrationPreservesExecutionOutcome(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := &backend{gate: newAdmission(), taskQueue: "reports", workflowQueue: "reports", activityQueue: "reports", handlers: make(map[string]queue.Handler), clientBinding: &ClientBinding{client: &acceptanceClient{service: service}, options: client.Options{Namespace: "default-test-namespace", DataConverter: dc}}}
-			b.binding = runtimehook.NewWorkflowBinding(b, jobs, string(queue.DriverTemporal))
+			b.binding = runtimehook.NewBinding(b, jobs, string(queue.DriverTemporal))
 			env := guardedWorkflowEnvironment(t)
 			env.SetStartWorkflowOptions(client.StartWorkflowOptions{ID: "dispatch", TaskQueue: "reports"})
 			env.RegisterActivityWithOptions(b.executeDelivery, activity.RegisterOptions{Name: deliveryActivityType})

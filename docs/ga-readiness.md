@@ -42,8 +42,8 @@ What is not yet sufficient for a GA claim:
   - Acceptance: green matrix in CI for `null`, `sync`, `workerpool`, `redis`, `mysql`, `postgres`, `sqlite`, `nats`, `sqs`, `rabbitmq`.
   - Evidence: local `main` run passed (`2026-02-23`): `INTEGRATION_BACKEND=all go test -tags=integration ./integration/... -count=1`
 
-- [x] Canonical root workflow integration suite passes across enabled backends.
-  - Command: `INTEGRATION_BACKEND=all go test -tags=integration ./integration/root -run TestCanonicalWorkflowContract_AllExecutableBackends -count=1 -v`
+- [x] Canonical root queue integration suite passes across enabled backends.
+  - Command: `INTEGRATION_BACKEND=all go test -tags=integration ./integration/root -run TestCanonicalQueueContract_AllExecutableBackends -count=1 -v`
   - Acceptance: all enabled backends green (including `rabbitmq`).
   - Evidence: included in `INTEGRATION_BACKEND=all go test -tags=integration ./integration/... -count=1` on this repo layout.
 
@@ -184,7 +184,7 @@ What is not yet sufficient for a GA claim:
 ## Recent API/Docs Hard-Cut Completions (2026-02-23)
 
 - Queue-first option surface is in place:
-  - `WithObserver`, `WithStore`, `WithClock`, `WithMiddleware`
+  - `WithObserver`, `WithClock`, `WithMiddleware`
   - `Option` (renamed from `RuntimeOption`)
 - Redundant `NewQueueWithDefaults(...)` removed (use `New(Config{DefaultQueue: ...})`)
 - Public observability helper names are queue-first:

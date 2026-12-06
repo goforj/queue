@@ -34,24 +34,24 @@ const (
 )
 
 type deliveryAttemptContextKey struct{}
-type continuationDispatchContextKey struct{}
+type dispatchPermitContextKey struct{}
 
-type continuationScopeToken struct {
+type dispatchScopeToken struct {
 	identity byte
 }
 
-type continuationPermit struct {
-	scope  *continuationScopeToken
+type dispatchPermit struct {
+	scope  *dispatchScopeToken
 	active atomic.Bool
 }
 
-// ContinuationScope owns short-lived permission for one runtime's handlers to enqueue descendants while that runtime drains.
-// Its zero value grants no permission; use NewContinuationScope.
-type ContinuationScope struct {
-	token *continuationScopeToken
+// DispatchScope owns short-lived permission for one runtime's handlers to enqueue descendants while that runtime drains.
+// Its zero value grants no permission; use NewDispatchScope.
+type DispatchScope struct {
+	token *dispatchScopeToken
 }
 
-// WithDeliveryAttempt attaches physical delivery metadata for orchestration and middleware classification.
+// WithDeliveryAttempt attaches physical delivery metadata for retry settlement and middleware.
 func WithDeliveryAttempt(ctx context.Context, attempt DeliveryAttempt) context.Context {
 	if ctx == nil {
 		ctx = context.Background()
@@ -68,35 +68,35 @@ func DeliveryAttemptFromContext(ctx context.Context) (DeliveryAttempt, bool) {
 	return attempt, ok
 }
 
-// NewContinuationScope creates an unforgeable runtime-specific continuation scope.
-func NewContinuationScope() *ContinuationScope {
-	return &ContinuationScope{token: &continuationScopeToken{}}
+// NewDispatchScope creates an unforgeable runtime-specific dispatch scope.
+func NewDispatchScope() *DispatchScope {
+	return &DispatchScope{token: &dispatchScopeToken{}}
 }
 
 // Permit marks ctx only until the returned release function runs.
 // Runtime adapters release the permit as the originating handler returns so escaped contexts cannot enqueue during a later drain.
-func (s *ContinuationScope) Permit(ctx context.Context) (context.Context, func()) {
+func (s *DispatchScope) Permit(ctx context.Context) (context.Context, func()) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if s == nil || s.token == nil {
 		return ctx, func() {}
 	}
-	permit := &continuationPermit{scope: s.token}
+	permit := &dispatchPermit{scope: s.token}
 	permit.active.Store(true)
-	current := continuationPermits(ctx)
-	permits := append(make([]*continuationPermit, 0, len(current)+1), current...)
+	current := dispatchPermits(ctx)
+	permits := append(make([]*dispatchPermit, 0, len(current)+1), current...)
 	permits = append(permits, permit)
-	marked := context.WithValue(ctx, continuationDispatchContextKey{}, permits)
+	marked := context.WithValue(ctx, dispatchPermitContextKey{}, permits)
 	return marked, func() { permit.active.Store(false) }
 }
 
 // Owns reports whether ctx carries a still-active permit issued by this scope.
-func (s *ContinuationScope) Owns(ctx context.Context) bool {
+func (s *DispatchScope) Owns(ctx context.Context) bool {
 	if s == nil || s.token == nil {
 		return false
 	}
-	for _, permit := range continuationPermits(ctx) {
+	for _, permit := range dispatchPermits(ctx) {
 		if permit != nil && permit.scope == s.token && permit.active.Load() {
 			return true
 		}
@@ -127,12 +127,12 @@ func PreserveDeliveryContext(source context.Context, replacement context.Context
 			preserved = context.WithValue(preserved, deliveryMetadataContextKey{}, metadata)
 		}
 	}
-	sourcePermits := continuationPermits(source)
+	sourcePermits := dispatchPermits(source)
 	if len(sourcePermits) == 0 {
 		return preserved
 	}
-	replacementPermits := continuationPermits(preserved)
-	merged := append(make([]*continuationPermit, 0, len(sourcePermits)+len(replacementPermits)), replacementPermits...)
+	replacementPermits := dispatchPermits(preserved)
+	merged := append(make([]*dispatchPermit, 0, len(sourcePermits)+len(replacementPermits)), replacementPermits...)
 	changed := false
 	for _, sourcePermit := range sourcePermits {
 		found := false
@@ -151,15 +151,15 @@ func PreserveDeliveryContext(source context.Context, replacement context.Context
 	if !changed {
 		return preserved
 	}
-	return context.WithValue(preserved, continuationDispatchContextKey{}, merged)
+	return context.WithValue(preserved, dispatchPermitContextKey{}, merged)
 }
 
-// continuationPermits returns the immutable permit snapshot attached by nested runtime handlers.
-func continuationPermits(ctx context.Context) []*continuationPermit {
+// dispatchPermits returns the immutable permit snapshot attached by nested runtime handlers.
+func dispatchPermits(ctx context.Context) []*dispatchPermit {
 	if ctx == nil {
 		return nil
 	}
-	permits, _ := ctx.Value(continuationDispatchContextKey{}).([]*continuationPermit)
+	permits, _ := ctx.Value(dispatchPermitContextKey{}).([]*dispatchPermit)
 	return permits
 }
 
@@ -233,16 +233,16 @@ func IsUncommitted(err error) bool {
 	return errors.As(err, &target)
 }
 
-// InboundJob is the minimal job view the orchestration runtime needs from the queue layer.
+// InboundJob exposes a delivery payload to the job executor.
 type InboundJob interface {
 	Bind(dst any) error
 	PayloadBytes() []byte
 }
 
-// Handler processes one inbound delivery for the orchestration runtime.
+// Handler processes an inbound delivery.
 type Handler func(ctx context.Context, job InboundJob) error
 
-// JobOptions carries delivery policy from orchestration into the queue runtime.
+// JobOptions carries job delivery policy to the queue runtime.
 type JobOptions struct {
 	Queue     string
 	Delay     time.Duration
@@ -261,17 +261,14 @@ const DeliveryMetadataVersion = 1
 // canonical persisted and transported driver metadata record.
 type DeliveryMetadata struct {
 	// Context contains an optional JSON object of application-selected propagation fields.
-	Context       string        `json:"context,omitempty"`
-	Continuation  *Continuation `json:"continuation,omitempty"`
-	SchemaVersion int           `json:"schema_version"`
-	DispatchID    string        `json:"dispatch_id,omitempty"`
-	JobID         string        `json:"job_id,omitempty"`
-	ChainID       string        `json:"chain_id,omitempty"`
-	BatchID       string        `json:"batch_id,omitempty"`
-	Queue         string        `json:"queue,omitempty"`
+	Context       string `json:"context,omitempty"`
+	SchemaVersion int    `json:"schema_version"`
+	DispatchID    string `json:"dispatch_id,omitempty"`
+	JobID         string `json:"job_id,omitempty"`
+	Queue         string `json:"queue,omitempty"`
 }
 
-// Runtime is the queue runtime surface required by the orchestration engine.
+// Runtime is the queue runtime surface required by the job executor.
 type Runtime interface {
 	BusRegister(jobType string, handler Handler)
 	BusDispatch(ctx context.Context, jobType string, payload []byte, opts JobOptions) error
@@ -296,7 +293,7 @@ func WithDeliveryMetadata(ctx context.Context, metadata DeliveryMetadata) contex
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return context.WithValue(ctx, deliveryMetadataContextKey{}, CloneDeliveryMetadata(metadata))
+	return context.WithValue(ctx, deliveryMetadataContextKey{}, metadata)
 }
 
 // DeliveryMetadataFromContext returns supported direct-job correlation supplied
@@ -309,5 +306,5 @@ func DeliveryMetadataFromContext(ctx context.Context) (DeliveryMetadata, bool) {
 	if !ok || metadata.SchemaVersion != DeliveryMetadataVersion {
 		return DeliveryMetadata{}, false
 	}
-	return CloneDeliveryMetadata(metadata), true
+	return metadata, true
 }

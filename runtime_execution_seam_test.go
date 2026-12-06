@@ -4,16 +4,12 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/goforj/queue/internal/runtimehook"
 )
 
-// TestOrdinaryExecutionWithoutCoordinator proves coordinator replacement cannot
-// take ownership of ordinary delivery, registration, readiness, or lifecycle.
-func TestOrdinaryExecutionWithoutCoordinator(t *testing.T) {
+// TestOrdinaryExecutionSharesHandlerRegistry verifies delivery, middleware, readiness, and lifecycle across both local drivers.
+func TestOrdinaryExecutionSharesHandlerRegistry(t *testing.T) {
 	for _, driver := range []Driver{DriverSync, DriverWorkerpool} {
 		for _, legacy := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/legacy=%t", driver, legacy), func(t *testing.T) {
@@ -40,8 +36,6 @@ func TestOrdinaryExecutionWithoutCoordinator(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				// A missing coordinator makes any accidental delegation fail immediately.
-				q.b = nil
 				t.Cleanup(func() {
 					if err := q.Shutdown(context.Background()); err != nil {
 						t.Error(err)
@@ -70,14 +64,14 @@ func TestOrdinaryExecutionWithoutCoordinator(t *testing.T) {
 				}
 				select {
 				case message := <-messages:
-					if result.DispatchID == "" || message.DispatchID != result.DispatchID || message.JobID == "" || message.Attempt != 0 || message.JobType != "seam:job" || message.ChainID != "" || message.BatchID != "" {
+					if result.DispatchID == "" || message.DispatchID != result.DispatchID || message.JobID == "" || message.Attempt != 0 || message.JobType != "seam:job" {
 						t.Fatalf("ordinary correlation changed: result=%+v message=%+v", result, message)
 					}
 					if !reflect.DeepEqual(message.PayloadBytes(), payload) {
 						t.Fatalf("payload = %s, want %s", message.PayloadBytes(), payload)
 					}
 				case <-time.After(5 * time.Second):
-					t.Fatal("ordinary handler did not execute without a coordinator")
+					t.Fatal("ordinary handler did not execute")
 				}
 				if err := q.Shutdown(t.Context()); err != nil {
 					t.Fatal(err)
@@ -92,11 +86,10 @@ func TestOrdinaryExecutionWithoutCoordinator(t *testing.T) {
 func TestRuntimeOptionProvenance(t *testing.T) {
 	var omitted runtimeOptions
 	omitted.apply([]Option{nil})
-	if omitted.storeSupplied || omitted.clockSupplied || omitted.middlewareSupplied || omitted.workersSupplied || omitted.observerSupplied || omitted.decoratorSupplied || omitted.legacyEnvelopeSupplied {
+	if omitted.clockSupplied || omitted.middlewareSupplied || omitted.workersSupplied || omitted.observerSupplied || omitted.decoratorSupplied || omitted.legacyEnvelopeSupplied {
 		t.Fatal("omitted options acquired explicit provenance")
 	}
 
-	store := NewMemoryStore()
 	clock := func() time.Time { return time.Unix(42, 0) }
 	var order []int
 	first := MiddlewareFunc(func(ctx context.Context, m Message, next Next) error {
@@ -111,17 +104,17 @@ func TestRuntimeOptionProvenance(t *testing.T) {
 	observer := ObserverFunc(func(context.Context, Event) { observerCalls++ })
 	var configured runtimeOptions
 	configured.apply([]Option{
-		WithStore(store), WithStore(nil), WithClock(clock), WithClock(nil),
+		WithClock(clock), WithClock(nil),
 		WithMiddleware(first, nil), WithMiddleware(second),
 		WithWorkers(2), WithWorkers(0), WithWorkers(-1),
 		WithObserver(observer), WithObserver(nil), WithObserver(observer),
 		WithHandlerContextDecorator(func(ctx context.Context) context.Context { return ctx }),
 		WithHandlerContextDecorator(nil), WithLegacyDirectEnvelope(),
 	})
-	if !configured.storeSupplied || !configured.clockSupplied || !configured.middlewareSupplied || !configured.workersSupplied || !configured.observerSupplied || !configured.decoratorSupplied || !configured.legacyEnvelopeSupplied {
+	if !configured.clockSupplied || !configured.middlewareSupplied || !configured.workersSupplied || !configured.observerSupplied || !configured.decoratorSupplied || !configured.legacyEnvelopeSupplied {
 		t.Fatal("explicit option provenance was lost")
 	}
-	if configured.store != store || !configured.clock().Equal(clock()) || configured.workers != 2 || configured.handlerContextDecorator != nil || !configured.legacyDirectEnvelope {
+	if !configured.clock().Equal(clock()) || configured.workers != 2 || configured.handlerContextDecorator != nil || !configured.legacyDirectEnvelope {
 		t.Fatal("typed options changed overwrite or no-op behavior")
 	}
 	configured.observer.Observe(t.Context(), Event{})
@@ -140,26 +133,8 @@ func TestRuntimeOptionProvenance(t *testing.T) {
 	}
 
 	var explicitZero runtimeOptions
-	explicitZero.apply([]Option{WithStore(nil), WithClock(nil), WithMiddleware(), WithWorkers(0), WithObserver(nil), WithHandlerContextDecorator(nil)})
-	if !explicitZero.storeSupplied || !explicitZero.clockSupplied || !explicitZero.middlewareSupplied || !explicitZero.workersSupplied || !explicitZero.observerSupplied || !explicitZero.decoratorSupplied {
+	explicitZero.apply([]Option{WithClock(nil), WithMiddleware(), WithWorkers(0), WithObserver(nil), WithHandlerContextDecorator(nil)})
+	if !explicitZero.clockSupplied || !explicitZero.middlewareSupplied || !explicitZero.workersSupplied || !explicitZero.observerSupplied || !explicitZero.decoratorSupplied {
 		t.Fatal("explicit zero-value options became indistinguishable from omission")
-	}
-}
-
-// TestQueueConstructionRejectsInvalidCoordinatorMode protects the internal
-// composition boundary even when a caller bypasses the optional-driver hook.
-func TestQueueConstructionRejectsInvalidCoordinatorMode(t *testing.T) {
-	raw, err := newRuntime(Config{Driver: DriverSync})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := raw.Shutdown(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
-	_, err = newQueueWithDescriptor(raw, runtimeOptions{}, runtimehook.Descriptor{WorkflowMode: "unknown"})
-	if err == nil || !strings.Contains(err.Error(), "invalid workflow mode") {
-		t.Fatalf("invalid coordinator mode=%v", err)
 	}
 }

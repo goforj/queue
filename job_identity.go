@@ -11,7 +11,7 @@ import (
 const driverUniqueKeyVersion = "goforj:queue:unique:v1"
 
 // DriverUniqueKey returns a versioned queue-scoped identity for driver deduplication.
-// Correlation IDs and delivery policy are excluded when a workflow envelope carries a logical job.
+// Correlation IDs and delivery policy are excluded when a legacy job envelope carries a logical job.
 // @group Driver Integration
 func DriverUniqueKey(job Job, queueName string) string {
 	jobType := job.Type
@@ -33,7 +33,7 @@ func DriverUniqueKey(job Job, queueName string) string {
 	return "v1:" + hex.EncodeToString(digest[:])
 }
 
-// canonicalIdentityPayload keeps payload absence stable while the legacy workflow facade serializes nil as JSON null.
+// canonicalIdentityPayload keeps payload absence stable while the legacy envelope serializes nil as JSON null.
 func canonicalIdentityPayload(payload []byte) []byte {
 	return jobidentity.CanonicalPayload(payload)
 }

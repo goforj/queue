@@ -16,35 +16,34 @@ import (
 )
 
 const (
-	schemaVersion      = ProtocolSchemaVersion
 	eventSchemaVersion = observation.EventSchemaVersion
-	internalJob        = DirectDeliveryType
 )
 
-// OutcomeFactID uses deterministic identity only when canonical
+// outcomeFactID uses deterministic identity only when canonical
 // correlation distinguishes this logical delivery from unrelated legacy or
 // malformed inputs that carry the same type and attempt number.
-func OutcomeFactID(kind EventKind, outcome Outcome) string {
-	if kind != EventJobSucceeded || outcome.Envelope.DispatchID == "" || outcome.Envelope.JobID == "" {
-		return NewID("evt")
+func outcomeFactID(kind EventKind, outcome attemptOutcome) string {
+	if kind != EventJobSucceeded || outcome.envelope.DispatchID == "" || outcome.envelope.JobID == "" {
+		return newID("evt")
 	}
-	return StableWorkflowFactID(
+	return stableFactID(
 		kind,
-		outcome.Envelope.DispatchID,
-		outcome.Envelope.JobID,
-		outcome.Envelope.ChainID,
-		outcome.Envelope.BatchID,
-		outcome.Envelope.Job.Type,
-		StoredJobEventKey(outcome.Envelope.Job),
-		outcome.Envelope.Job.Options.Queue,
-		fmt.Sprintf("%d", outcome.Envelope.Attempt),
+		outcome.envelope.DispatchID,
+		outcome.envelope.JobID,
+		// Keep the two unused version-one identity fields in the hash.
+		"",
+		"",
+		outcome.envelope.Job.Type,
+		storedJobEventKey(outcome.envelope.Job),
+		outcome.envelope.Job.Options.Queue,
+		fmt.Sprintf("%d", outcome.envelope.Attempt),
 	)
 }
 
-// StableWorkflowFactID length-frames logical identity before hashing so a
+// stableFactID length-frames logical identity before hashing so a
 // redelivery can republish the same truthful fact without inventing an
 // unrelated identifier or conflating differently partitioned values.
-func StableWorkflowFactID(kind EventKind, identity ...string) string {
+func stableFactID(kind EventKind, identity ...string) string {
 	hash := sha256.New()
 	values := make([]string, 0, len(identity)+2)
 	values = append(values, fmt.Sprintf("%d", eventSchemaVersion), string(kind))
@@ -59,13 +58,13 @@ func StableWorkflowFactID(kind EventKind, identity ...string) string {
 	return "evt_" + hex.EncodeToString(sum[:16])
 }
 
-// StoredJobEventKey keeps workflow facts on the same logical type-and-payload correlation as queue and worker facts.
-func StoredJobEventKey(job StoredJob) string {
+// storedJobEventKey keeps job facts on the same logical type-and-payload correlation as queue and worker facts.
+func storedJobEventKey(job StoredJob) string {
 	return jobidentity.ObservedKey(job.Type, job.Payload)
 }
 
-// ApplyDeliveryAttempt replaces the stale envelope attempt with metadata supplied by the physical worker.
-func ApplyDeliveryAttempt(ctx context.Context, env *Envelope) busruntime.DeliveryAttempt {
+// applyDeliveryAttempt replaces the stale envelope attempt with metadata supplied by the physical worker.
+func applyDeliveryAttempt(ctx context.Context, env *envelope) busruntime.DeliveryAttempt {
 	if attempt, ok := busruntime.DeliveryAttemptFromContext(ctx); ok {
 		env.Attempt = attempt.Number
 		return attempt
@@ -76,30 +75,15 @@ func ApplyDeliveryAttempt(ctx context.Context, env *Envelope) busruntime.Deliver
 	}
 }
 
-// EventWaitsForDeliverySettlement identifies positive workflow facts that would be false if broker acknowledgement remains unresolved.
-func EventWaitsForDeliverySettlement(kind EventKind) bool {
-	switch kind {
-	case EventJobSucceeded,
-		EventChainAdvanced,
-		EventChainCompleted,
-		EventBatchProgressed,
-		EventBatchCompleted,
-		EventCallbackSucceeded:
-		return true
-	default:
-		return false
-	}
-}
-
-// StoredJob is the version-one logical job representation embedded in workflow state and delivery envelopes.
+// StoredJob is the version-one logical job representation stored in a delivery envelope.
 type StoredJob struct {
 	Type    string     `json:"type"`
 	Payload []byte     `json:"payload"`
 	Options JobOptions `json:"options"`
 }
 
-// ToStoredJob validates and serializes an application payload into the stable workflow representation.
-func ToStoredJob(job Job) (StoredJob, error) {
+// toStoredJob validates and serializes an application payload into the stable job representation.
+func toStoredJob(job Job) (StoredJob, error) {
 	if job.Type == "" {
 		return StoredJob{}, errors.New("bus job type is required")
 	}
@@ -114,24 +98,22 @@ func ToStoredJob(job Job) (StoredJob, error) {
 	}, nil
 }
 
-// Envelope retains the version-one wire shape for legacy jobs and coordinator deliveries.
-type Envelope struct {
+// envelope retains the version-one wire shape for legacy job deliveries.
+type envelope struct {
 	Context       json.RawMessage `json:"context,omitempty"`
 	SchemaVersion int             `json:"schema_version"`
 	DispatchID    string          `json:"dispatch_id"`
 	Kind          string          `json:"kind"`
 	JobID         string          `json:"job_id"`
-	ChainID       string          `json:"chain_id,omitempty"`
-	BatchID       string          `json:"batch_id,omitempty"`
-	NodeID        string          `json:"node_id,omitempty"`
-	Attempt       int             `json:"attempt"`
-	Job           StoredJob       `json:"job"`
-	CallbackKind  string          `json:"callback_kind,omitempty"`
-	Error         string          `json:"error,omitempty"`
+
+	Attempt int       `json:"attempt"`
+	Job     StoredJob `json:"job"`
+
+	Error string `json:"error,omitempty"`
 }
 
-// NewID creates correlation identifiers with the legacy prefix and random hexadecimal shape.
-func NewID(prefix string) string {
+// newID creates correlation identifiers with the legacy prefix and random hexadecimal shape.
+func newID(prefix string) string {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	return prefix + "_" + hex.EncodeToString(b[:])

@@ -7,7 +7,7 @@ import (
 // Next represents the remaining middleware and handler execution chain.
 type Next func(ctx context.Context, jc Context) error
 
-// Middleware can intercept logical workflow job execution.
+// Middleware can intercept logical job execution.
 type Middleware interface {
 	// Handle wraps the remaining middleware and handler chain.
 	Handle(ctx context.Context, jc Context, next Next) error

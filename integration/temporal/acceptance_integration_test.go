@@ -51,39 +51,29 @@ func (o *lossOutbound) ExecuteWorkflow(ctx context.Context, in *interceptor.Clie
 // TestTemporalDriverReconcilesLostStartResponse verifies original-input reconciliation against the retained service.
 func TestTemporalDriverReconcilesLostStartResponse(t *testing.T) {
 	requireTemporalServer(t)
-	for _, chain := range []bool{false, true} {
-		t.Run(fmt.Sprintf("chain=%t", chain), func(t *testing.T) {
-			name := fmt.Sprintf("driver-loss-%d", time.Now().UnixNano())
-			loss := &loseStartResponse{}
-			q, err := temporalqueue.NewWithConfig(temporalqueue.Config{DriverBaseConfig: queueconfig.DriverBaseConfig{DefaultQueue: name}, ClientOptions: client.Options{HostPort: temporalAddress, Interceptors: []interceptor.ClientInterceptor{loss}}, DefaultActivityTimeout: time.Second, ShutdownTimeout: time.Second})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer q.Shutdown(context.Background())
-			var calls atomic.Int32
-			q.Register("business", func(context.Context, queue.Message) error { calls.Add(1); return nil })
-			if err := q.StartWorkers(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			var id string
-			if chain {
-				id, err = q.Chain(queue.NewJob("business")).Dispatch(t.Context())
-			} else {
-				var result queue.DispatchResult
-				result, err = q.Dispatch(context.Background(), queue.NewJob("business"))
-				id = result.DispatchID
-			}
-			if err != nil || id == "" || !loss.lost.Load() {
-				t.Fatalf("reconciliation failed: %s %v", id, err)
-			}
-			c, _ := temporalqueue.Client(q)
-			if err := c.GetWorkflow(t.Context(), id, "").Get(t.Context(), nil); err != nil {
-				t.Fatal(err)
-			}
-			if calls.Load() != 1 {
-				t.Fatalf("duplicated work: %d", calls.Load())
-			}
-		})
+	name := fmt.Sprintf("driver-loss-%d", time.Now().UnixNano())
+	loss := &loseStartResponse{}
+	q, err := temporalqueue.NewWithConfig(temporalqueue.Config{DriverBaseConfig: queueconfig.DriverBaseConfig{DefaultQueue: name}, ClientOptions: client.Options{HostPort: temporalAddress, Interceptors: []interceptor.ClientInterceptor{loss}}, DefaultActivityTimeout: time.Second, ShutdownTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Shutdown(context.Background())
+	var calls atomic.Int32
+	q.Register("business", func(context.Context, queue.Message) error { calls.Add(1); return nil })
+	if err := q.StartWorkers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	result, err := q.Dispatch(context.Background(), queue.NewJob("business"))
+	id := result.DispatchID
+	if err != nil || id == "" || !loss.lost.Load() {
+		t.Fatalf("reconciliation failed: %s %v", id, err)
+	}
+	c, _ := temporalqueue.Client(q)
+	if err := c.GetWorkflow(t.Context(), id, "").Get(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("duplicated work: %d", calls.Load())
 	}
 }
 
@@ -131,17 +121,18 @@ func TestTemporalDriverActualSDKFatalReachesRun(t *testing.T) {
 // TestTemporalDriverRejectsAdministrativeReset keeps copied portable activity tasks from creating new effects.
 func TestTemporalDriverRejectsAdministrativeReset(t *testing.T) {
 	requireTemporalServer(t)
-	q := newDriverResource(t, fmt.Sprintf("driver-reset-%d", time.Now().UnixNano()), nil)
+	q := newDriverResource(t, fmt.Sprintf("driver-reset-%d", time.Now().UnixNano()))
 	var calls atomic.Int32
 	q.Register("business", func(context.Context, queue.Message) error { calls.Add(1); return nil })
 	if err := q.StartWorkers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	id, err := q.Chain(queue.NewJob("business"), queue.NewJob("business").Delay(time.Hour)).Dispatch(t.Context())
+	result, err := q.Dispatch(t.Context(), queue.NewJob("business"))
+	id := result.DispatchID
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitDriverState(t, func() bool { state, err := q.FindChain(t.Context(), id); return err == nil && state.NextIndex == 1 })
+	waitDriverState(t, func() bool { return calls.Load() == 1 })
 	c, _ := temporalqueue.Client(q)
 	description, err := c.DescribeWorkflowExecution(t.Context(), id, "")
 	if err != nil {
@@ -165,9 +156,6 @@ func TestTemporalDriverRejectsAdministrativeReset(t *testing.T) {
 	}
 	if err := c.GetWorkflow(t.Context(), id, response.RunId).Get(t.Context(), nil); err == nil {
 		t.Fatal("portable reset executed successfully")
-	}
-	if _, err := q.FindChain(t.Context(), id); err == nil {
-		t.Fatal("reset lineage read accepted")
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("reset repeated business effect: %d", calls.Load())
