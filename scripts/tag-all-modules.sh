@@ -226,7 +226,8 @@ fi
 
 preflight_args=(--release-version "$version")
 tag_plan_args=("$version")
-for excluded in "${excludes[@]}"; do
+# Bash 3.2 treats empty arrays as unset under nounset.
+for excluded in ${excludes[@]+"${excludes[@]}"}; do
   preflight_args+=(--exclude "$excluded")
   tag_plan_args+=(--exclude "$excluded")
 done
@@ -248,7 +249,7 @@ fi
 
 tags_to_create=()
 tags_to_push=()
-for tag in "${planned_tags[@]}"; do
+for tag in ${planned_tags[@]+"${planned_tags[@]}"}; do
   if ! git check-ref-format "refs/tags/$tag" >/dev/null 2>&1; then
     echo "error: computed invalid tag ref: $tag" >&2
     exit 1
@@ -365,7 +366,7 @@ if [[ ${#tags_to_create[@]} -gt 0 ]]; then
   echo "created ${#tags_to_create[@]} tags"
 fi
 
-if [[ "$push" -eq 1 ]]; then
+if [[ "$push" -eq 1 && ${#tags_to_push[@]} -gt 0 ]]; then
   tag_refspecs=()
   for t in "${tags_to_push[@]}"; do
     tag_refspecs+=("refs/tags/$t:refs/tags/$t")

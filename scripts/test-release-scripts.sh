@@ -112,6 +112,32 @@ EOF_WORKFLOW
 
 create_fixture
 
+# Empty exclusions must reach stale-pin validation even under Bash 3.2 nounset.
+for entrypoint in inventory tag; do
+  empty_excludes_output="$TMP_DIR/empty-excludes-$entrypoint.log"
+  if (
+    cd "$FIXTURE_DIR"
+    case "$entrypoint" in
+      inventory)
+        "$BASH" ./scripts/check-module-inventory.sh --release-version "$RELEASE_VERSION"
+        ;;
+      tag)
+        "$BASH" ./scripts/tag-all-modules.sh "$RELEASE_VERSION" --dry-run
+        ;;
+    esac
+  ) >"$empty_excludes_output" 2>&1; then
+    fail "$entrypoint accepted stale sibling pins without exclusions"
+  fi
+  if ! grep -Fq "requires sibling example.com/queue-release-fixture at v0.0.0; release $RELEASE_VERSION requires a resolvable $RELEASE_VERSION pin" "$empty_excludes_output" || \
+    grep -Fq "unbound variable" "$empty_excludes_output"; then
+    cat "$empty_excludes_output" >&2
+    fail "$entrypoint failed without the stale-pin diagnostic when exclusions were empty"
+  fi
+  if [[ -n "$(git -C "$FIXTURE_DIR" tag --list)" ]]; then
+    fail "$entrypoint mutated tags while rejecting stale sibling pins"
+  fi
+done
+
 if ! (
   cd "$FIXTURE_DIR"
   ./scripts/check-module-inventory.sh
@@ -477,6 +503,20 @@ GOWORK=off go mod edit \
   "$FIXTURE_DIR/driver/mockqueue/go.mod"
 git -C "$FIXTURE_DIR" add driver/mockqueue/go.mod
 git -C "$FIXTURE_DIR" commit -qm "test: pin the release fixture"
+
+# An empty tag plan must not expand unset arrays or fall through to a Git push.
+empty_plan_output="$TMP_DIR/empty-tag-plan.log"
+if ! run_tag "$RELEASE_VERSION" --dry-run --push --exclude . --exclude driver >"$empty_plan_output" 2>&1; then
+  cat "$empty_plan_output" >&2
+  fail "excluding every module did not produce a successful no-op"
+fi
+if [[ "$(cat "$empty_plan_output")" != "nothing to do" ]]; then
+  cat "$empty_plan_output" >&2
+  fail "an empty tag plan did not report its no-op result"
+fi
+if [[ -n "$(git -C "$FIXTURE_DIR" tag --list)" ]]; then
+  fail "an empty tag plan created tags"
+fi
 
 VALID_VERSION="v0.3.0-rc.1+build.01"
 VALID_VERSION_DIR="$TMP_DIR/valid-version"
