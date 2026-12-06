@@ -3,7 +3,7 @@ module github.com/goforj/queue/driver/redisqueue
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.4.1
+	github.com/goforj/queue v0.5.0
 	github.com/hibiken/asynq v0.26.0
 	github.com/redis/go-redis/v9 v9.24.0
 )
