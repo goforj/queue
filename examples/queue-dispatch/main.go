@@ -11,8 +11,8 @@ import (
 )
 
 func main() {
-	// Dispatch enqueues a high-level job using its application type and exact
-	// payload bytes with the supplied context.
+	// Dispatch enqueues a job with the supplied context. Direct delivery preserves
+	// the application type and payload bytes.
 
 	// Example: dispatch
 	q, err := queue.NewSync()

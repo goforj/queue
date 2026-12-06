@@ -189,6 +189,9 @@ func (r *Jobs) handleInternalJob(ctx context.Context, job busruntime.InboundJob)
 	if err := job.Bind(&env); err != nil {
 		return err
 	}
+	if !env.supportsLegacyJob() {
+		return busruntime.Permanent(errors.New("unsupported legacy job envelope"))
+	}
 	return r.executeStoredJob(ctx, env)
 }
 

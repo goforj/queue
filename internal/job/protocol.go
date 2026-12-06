@@ -21,6 +21,11 @@ func IsReservedDeliveryType(deliveryType string) bool {
 	}
 }
 
+// supportsLegacyJob accepts version-one jobs, including envelopes that omit the kind.
+func (e envelope) supportsLegacyJob() bool {
+	return e.SchemaVersion == schemaVersion && (e.Kind == "" || e.Kind == "job")
+}
+
 // ResolvedDelivery carries the identity and payload of an ordinary delivery.
 type ResolvedDelivery struct {
 	JobType    string
@@ -36,7 +41,7 @@ func ResolveDelivery(deliveryType string, payload []byte) ResolvedDelivery {
 		return result
 	}
 	var delivery envelope
-	if err := json.Unmarshal(payload, &delivery); err != nil || delivery.SchemaVersion != schemaVersion {
+	if err := json.Unmarshal(payload, &delivery); err != nil || !delivery.supportsLegacyJob() {
 		return result
 	}
 	result.DispatchID = delivery.DispatchID

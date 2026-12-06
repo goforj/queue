@@ -2,7 +2,7 @@
 
 ## Contract
 
-`Queue.Dispatch` sends an ordinary job using its application `Job.Type` and exact `Job.PayloadBytes()`. Correlation travels beside the job through versioned driver metadata:
+Direct delivery preserves the application's `Job.Type` and `Job.PayloadBytes()`. Versioned driver metadata carries correlation beside the job.
 
 ```json
 {
@@ -20,9 +20,9 @@ Drivers carry the record using their native transport boundary:
 - NATS, SQS, and RabbitMQ add an optional `metadata` member to their existing transport message.
 - SQL stores JSON in the nullable `queue_jobs.metadata_json` column.
 
-Missing metadata is valid for legacy and low-level deliveries. Version 1 is trusted. Malformed or unknown versions never block application delivery and never supply correlation IDs; workers fall back to the physical application identity.
+Missing metadata is valid for legacy and low-level deliveries. Workers read version 1. Malformed or unknown versions never block application delivery and never supply correlation IDs; workers fall back to the physical application identity.
 
-Application jobs queued through the retired `bus` package may still use the legacy `bus:job` envelope during the ordinary direct-delivery rollout. This compatibility path does not include the removed chain, batch, callback, or continuation protocols.
+The legacy `bus:job` delivery route reads version-one job envelopes. `WithLegacyDirectEnvelope` requires valid JSON and may compact payloads. Keep direct delivery enabled for jobs that rely on arbitrary bytes or exact JSON whitespace.
 
 ## Deployment order
 
@@ -72,13 +72,20 @@ The current release retains dual claims unconditionally. A future release may st
 
 Queue v0.4.1 includes chains, batches, closure callbacks, and named continuations. Finish accepted work on v0.4.1 before upgrading the workers that poll those queues.
 
-1. Stop entry points that start new chains, batches, or application workflows hosted by Queue. Check scheduled producers and handlers that can start more orchestration. Keep the v0.4.1 workers, handlers, and workflow stores available so accepted work can finish.
-2. Gather the dispatched chain and batch IDs from your application. Use `FindChain` and `FindBatch` on the v0.4.1 queue to check those IDs. If you need to recover IDs, use your store or Temporal namespace's inspection tools.
-3. Wait for each chain or batch to reach a terminal state. For runs with named hooks, also use `FindContinuations` to check that every triggered invocation has settled. Check your broker and application telemetry for outstanding callbacks, retries, delayed jobs, and active handlers before stopping the legacy workers.
-4. If you used the Temporal driver for orchestration, check your namespace for open coordinator executions and application workflows registered through `temporalqueue.Config.Register`. Keep compatible workers, registrations, and codecs running until those executions finish. Isolate both the workflow and activity task queues if the new Queue workers need to run in parallel.
+1. Stop entry points that start new chains, batches, or application workflows hosted by Queue. Check scheduled producers and handlers that can start more orchestration. Keep the v0.4.1 workers, handlers, and workflow stores available. If you used an in-memory store or closure callbacks, leave the processes that own that state running until their work finishes.
+2. Gather the dispatched chain and batch IDs from your application or a store-specific inventory. Use `FindChain` and `FindBatch` on the v0.4.1 queue to check those IDs. The v0.4.1 store API looks up individual IDs. If you lost the IDs and cannot enumerate runs, keep the legacy deployment until you can account for its accepted work.
+3. Wait for each chain or batch to reach a terminal state. For runs with named hooks, use `FindContinuations` and check that every triggered invocation has a `SettledAt` timestamp. In SQL and Redis, page through the legacy `ListJobs` results for pending, active, scheduled, and retry states on every queue the old workflows used. Repeat until no chain, batch, callback, or continuation deliveries remain in those states. On other backends, check the broker backlog and reconcile it with the application work you recorded.
+4. For Temporal, inspect open executions in the namespace for every legacy task queue. Include Queue coordinators (`goforj.queue.coordinator.v1`), application workflows registered through `temporalqueue.Config.Register`, and ordinary Queue jobs (`goforj.queue.job.v1`) that may be delayed or retrying. Keep compatible workers, registrations, and codecs on the old task queues until coordinators and application workflows finish. Ordinary Queue jobs can cross the version boundary when the task queues, job handlers, and serialization remain compatible.
 5. Upgrade the Queue modules together. Point new orchestration at your application-owned workflow engine, then dispatch individual jobs through Queue.
 
-Keep the v0.4.1 deployment and its workflow state for rollback. Queue preserves existing workflow tables during the upgrade. If you need a longer drain, leave v0.4.1 workers on the original queues. Route new work to separate queues that only new workers poll.
+Keep the v0.4.1 deployment and its workflow state for rollback or for replaying archived orchestration. Queue preserves existing workflow tables during the upgrade.
+
+### Run the deployments in parallel
+
+If the old deployment needs more time to drain, keep its workers on the original queues. Give the new deployment separate broker queues so it cannot consume older orchestration deliveries.
+
+- **SQL.** Use a different database, PostgreSQL schema, or SQLite file with its own Queue tables. Stale-claim recovery scans the entire `queue_jobs` table. With shared tables, stop the legacy workers before starting the new workers.
+- **Temporal.** Give the new deployment separate workflow and activity task queues. A shared activity task queue lets the new worker claim and reject legacy activities even when workflow task queues differ.
 
 ### Upgrade the root and driver modules together
 

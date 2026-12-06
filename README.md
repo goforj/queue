@@ -17,7 +17,7 @@
 <!-- goforj:release-badges:end -->
     <a href="https://codecov.io/gh/goforj/queue"><img src="https://codecov.io/gh/goforj/queue/graph/badge.svg?token=40Z5UQATME"/></a>
 <!-- test-count:embed:start -->
-    <img src="https://img.shields.io/badge/unit_tests-433-brightgreen" alt="Unit tests (executed count)">
+    <img src="https://img.shields.io/badge/unit_tests-436-brightgreen" alt="Unit tests (executed count)">
     <img src="https://img.shields.io/badge/integration_tests-603-blue" alt="Integration tests (executed count)">
 <!-- test-count:embed:end -->
 
@@ -38,11 +38,9 @@
 go get github.com/goforj/queue
 ```
 
-Existing deployments upgrading to application-type direct delivery must replace workers before switching producers. Follow the [direct delivery migration guide](docs/direct-delivery-migration.md), including its SQL schema step and backend-specific rollback constraints.
+Upgrading from v0.4.1? Upgrade the root and driver modules together. If you use chains, batches, callbacks, continuations, or Queue-hosted Temporal workflows, follow the [v0.4.1 cutover guide](docs/direct-delivery-migration.md#queue-v041-orchestration-cutover).
 
-Applications upgrading from the retired `bus` or `queuefake` packages should follow the [legacy API migration guide](docs/legacy-api-migration.md). The retired Temporal compatibility adapter is replaced by the optional [Temporal driver](docs/temporal.md), which has its own explicit configuration and lifecycle contract.
-
-Applications upgrading from Queue v0.4.1 must drain active chains, batches, and continuation jobs before upgrading. Follow the [v0.4.1 orchestration migration guide](docs/direct-delivery-migration.md#queue-v041-orchestration-cutover).
+For older deployments, see the [direct delivery guide](docs/direct-delivery-migration.md#deployment-order) and the [legacy API guide](docs/legacy-api-migration.md).
 
 Queue and its driver modules require Go 1.27 or newer. Projects on older Go releases can pin the v0.2 release line. The PostgreSQL driver continues to use pgx 5.9.2 or newer, the first release containing the [GO-2026-5004 security fix](https://pkg.go.dev/vuln/GO-2026-5004).
 
@@ -163,9 +161,9 @@ Each driver is thoroughly tested against the shared test suite using [testcontai
 | <img src="https://img.shields.io/badge/null-%23666?style=flat" alt="Null"> | Drop-only | Discards dispatched jobs; useful for disabled queue modes and smoke tests. | - | - | - | Instance | - | - | - | - |
 | <img src="https://img.shields.io/badge/sync-%23999999?logo=gnometerminal&logoColor=white" alt="Sync"> | Inline (caller) | Deterministic local execution with no external infra. | - | - | - | Instance | - | ✓ | - | - |
 | <img src="https://img.shields.io/badge/workerpool-%23696969?logo=clockify&logoColor=white" alt="Workerpool"> | In-process pool | Local async behavior without external broker/database. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
-| <img src="https://img.shields.io/badge/mysql-%234479A1?logo=mysql&logoColor=white" alt="MySQL"> | SQL durable queue | MySQL driver module (`driver/mysqlqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | - |
-| <img src="https://img.shields.io/badge/postgres-%23336791?logo=postgresql&logoColor=white" alt="Postgres"> | SQL durable queue | Postgres driver module (`driver/postgresqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | - |
-| <img src="https://img.shields.io/badge/sqlite-%23003B57?logo=sqlite&logoColor=white" alt="SQLite"> | SQL durable queue | SQLite driver module (`driver/sqlitequeue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | - |
+| <img src="https://img.shields.io/badge/mysql-%234479A1?logo=mysql&logoColor=white" alt="MySQL"> | SQL durable queue | MySQL driver module (`driver/mysqlqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
+| <img src="https://img.shields.io/badge/postgres-%23336791?logo=postgresql&logoColor=white" alt="Postgres"> | SQL durable queue | Postgres driver module (`driver/postgresqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
+| <img src="https://img.shields.io/badge/sqlite-%23003B57?logo=sqlite&logoColor=white" alt="SQLite"> | SQL durable queue | SQLite driver module (`driver/sqlitequeue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
 | <img src="https://img.shields.io/badge/redis-%23DC382D?logo=redis&logoColor=white" alt="Redis"> | Redis/Asynq | Production Redis backend (Asynq semantics). | ✓ | ✓ | ✓ | Backend | - | ✓ | ✓ | ✓ |
 | <img src="https://img.shields.io/badge/nats-%23007ACC?style=flat" alt="NATS"> | Ephemeral broker | Core NATS subject routing; every plain subscription can receive a broadcast copy. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
 | <img src="https://img.shields.io/badge/sqs-%23FF9900?style=flat" alt="SQS"> | Broker target | AWS SQS transport with endpoint overrides for localstack/testing. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
@@ -176,7 +174,7 @@ Each driver is thoroughly tested against the shared test suite using [testcontai
 >
 > **Unique scope:** `Instance` suppresses duplicates only within one queue runtime instance; `Backend` shares claims through the configured database or Redis service. Identity is the effective queue, logical application job type, and canonical serialized payload. Absent, zero-byte, and exact JSON `null` payloads share one absence identity; generated dispatch IDs and delivery options do not change it. See [`docs/backend-guarantees.md`](docs/backend-guarantees.md) for acceptance, rollout, and failure-boundary details.
 >
-> **Queue Admin status:** the cross-driver admin contract is defined in core (`ListJobs`, `RetryJob`, `CancelJob`, `DeleteJob`, `ClearQueue`, `QueueHistory`), but **full queue admin operations are currently implemented only for Redis**. Other drivers return `ErrQueueAdminUnsupported` for unsupported admin actions.
+> MySQL, PostgreSQL, SQLite, and Redis support job listing, retry, cancellation, deletion, and queue clearing. Use `SupportsQueueAdmin` to check the configured driver.
 
 ### Driver constructor quick examples
 
@@ -1427,8 +1425,8 @@ Release relinquishes the acquired lease.
 #### <a id="queue-resolveobservedjobtype"></a>ResolveObservedJobType
 
 ResolveObservedJobType returns the effective application job type that should
-be emitted to observers. External workers may process private job envelope
-envelopes (for example, "bus:job") whose payload embeds the real application job
+be emitted to observers. External workers may process legacy envelopes
+whose payload embeds the real application job
 type. When possible, this helper unwraps that payload so dashboards and
 metrics reflect the user-facing job type instead of the transport wrapper.
 
@@ -1440,8 +1438,8 @@ Bind unmarshals the raw job payload into dst.
 
 #### <a id="queue-queue-dispatch"></a>Queue.Dispatch
 
-Dispatch enqueues a high-level job using its application type and exact
-payload bytes with the supplied context.
+Dispatch enqueues a job with the supplied context. Direct delivery preserves
+the application type and payload bytes.
 
 ```go
 q, err := queue.NewSync()
@@ -1657,7 +1655,8 @@ if err != nil {
 #### <a id="queue-withlegacydirectenvelope"></a>WithLegacyDirectEnvelope
 
 WithLegacyDirectEnvelope keeps ordinary dispatches on the version-one
-`bus:job` wire route during a workers-first migration. Remove this option only
+`bus:job` wire route during a workers-first migration. This mode requires JSON
+payloads and may compact them. Remove this option only
 after every consumer can process canonical direct deliveries. See the
 [direct delivery migration guide] for backend-specific rollout and rollback.
 

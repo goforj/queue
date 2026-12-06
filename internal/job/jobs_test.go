@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/goforj/queue/busruntime"
 )
 
 type jobsTestMiddleware func(context.Context, Context, Next) error
@@ -85,5 +87,45 @@ func TestJobsRejectInvalidTransport(t *testing.T) {
 		if _, err := NewJobs(transport, JobConfig{}); err == nil {
 			t.Fatalf("NewJobs(%T) succeeded", transport)
 		}
+	}
+}
+
+// TestJobsRejectUnsupportedLegacyEnvelopes keeps retired deliveries out of ordinary handlers.
+func TestJobsRejectUnsupportedLegacyEnvelopes(t *testing.T) {
+	transport := newSyncTestRuntime()
+	jobs, err := NewJobs(transport, JobConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	jobs.Register("reports:build", func(context.Context, Context) error {
+		calls++
+		return nil
+	})
+
+	for _, test := range []struct {
+		name, payload string
+	}{
+		{"unknown version", `{"schema_version":2,"kind":"job","job":{"type":"reports:build"}}`},
+		{"retired kind", `{"schema_version":1,"kind":"chain_node","job":{"type":"reports:build"}}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			payload := []byte(test.payload)
+			err := transport.handlers[DirectDeliveryType](t.Context(), testInboundJob{payload: payload})
+			if calls != 0 {
+				t.Errorf("unsupported deliveries entered the job handler %d times", calls)
+			}
+			if !busruntime.IsPermanent(err) {
+				t.Errorf("legacy delivery error = %v, want permanent rejection", err)
+			}
+			if got := ResolveDelivery(DirectDeliveryType, payload); got.JobType != DirectDeliveryType {
+				t.Errorf("observed type = %q, want physical delivery type", got.JobType)
+			}
+		})
+	}
+
+	legacy := testInboundJob{payload: []byte(`{"schema_version":1,"job":{"type":"reports:build"}}`)}
+	if err := transport.handlers[DirectDeliveryType](t.Context(), legacy); err != nil || calls != 1 {
+		t.Fatalf("legacy job without a kind ran %d times, error = %v", calls, err)
 	}
 }

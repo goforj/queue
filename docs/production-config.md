@@ -107,7 +107,7 @@ Important DB recovery settings (`mysqlqueue.Config`, `postgresqueue.Config`, or 
 
 The same fields are available on the advanced `queue.DatabaseConfig`; they are not fields of `queue.Config`.
 
-SQL processing claims are fenced by generation IDs. A stale claim can be recovered after its configured timeout and grace period. Recovery can redeliver a job, so make handler side effects idempotent. For the worker-first SQL rollout and schema changes, follow the [direct-delivery migration guide](direct-delivery-migration.md).
+SQL processing claims are fenced by generation IDs. Each worker applies its recovery grace and no-timeout lease across the shared `queue_jobs` table. Use the same recovery settings for workers that share the table, including workers on different queue names. Recovery can redeliver a job, so make handler side effects idempotent. See the [direct delivery migration guide](direct-delivery-migration.md) for schema and rollout steps.
 
 Schema migration ownership:
 

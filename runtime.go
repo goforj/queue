@@ -171,7 +171,8 @@ func WithHandlerContextDecorator(fn func(context.Context) context.Context) Optio
 }
 
 // WithLegacyDirectEnvelope keeps ordinary dispatches on the version-one
-// `bus:job` wire route during a workers-first migration. Remove this option only
+// `bus:job` wire route during a workers-first migration. This mode requires JSON
+// payloads and may compact them. Remove this option only
 // after every consumer can process canonical direct deliveries. See the
 // [direct delivery migration guide] for backend-specific rollout and rollback.
 //
@@ -430,8 +431,8 @@ func (r *Queue) WithWorkers(count int) *Queue {
 	return r
 }
 
-// Dispatch enqueues a high-level job using its application type and exact
-// payload bytes with the supplied context.
+// Dispatch enqueues a job with the supplied context. Direct delivery preserves
+// the application type and payload bytes.
 // @group Queue
 //
 // Example: dispatch
@@ -704,20 +705,17 @@ func (r *Queue) Ready(ctx context.Context) error {
 	return checker.Ready(ctx)
 }
 
-// toLegacyJob converts the canonical root job into the engine's private compatibility model without changing payload bytes.
+// toLegacyJob adapts an encoded job for the legacy envelope's JSON marshaling path.
 func toLegacyJob(input Job) (job.Job, error) {
 	if err := input.validate(); err != nil {
 		return job.Job{}, err
 	}
-	if input.Type == "" {
-		return job.Job{}, fmt.Errorf("job type is required")
-	}
 	payload := input.PayloadBytes()
-	var busPayload any
+	var legacyPayload any
 	if payload != nil {
-		busPayload = json.RawMessage(payload)
+		legacyPayload = json.RawMessage(payload)
 	}
-	j := job.NewJob(input.Type, busPayload)
+	j := job.NewJob(input.Type, legacyPayload)
 	if input.options.queueName != "" {
 		j = j.OnQueue(input.options.queueName)
 	}
