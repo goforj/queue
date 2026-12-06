@@ -125,3 +125,13 @@ func TestRuntimeNilHandlerRegistrationIsNoop(t *testing.T) {
 		t.Fatalf("handler calls = %d, want 1", handlerCalls)
 	}
 }
+
+// newConfiguredTestJobs constructs the shared executor without reaching into its registry or policy fields.
+func newConfiguredTestJobs(t *testing.T, cfg JobConfig) *Jobs {
+	t.Helper()
+	jobs, err := NewJobs(newSyncTestRuntime(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return jobs
+}

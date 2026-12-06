@@ -78,7 +78,7 @@ func (r *runtime) publishContinuations(ctx context.Context, runner *continuation
 				return
 			}
 			job := claim.Intent.Job
-			err = r.q.BusDispatch(busruntime.WithIndependentExecution(ctx), ContinuationDeliveryType, payload, busruntime.JobOptions{Queue: job.Options.Queue, Timeout: job.Options.Timeout, Retry: 0})
+			err = r.Runtime().BusDispatch(busruntime.WithIndependentExecution(ctx), ContinuationDeliveryType, payload, busruntime.JobOptions{Queue: job.Options.Queue, Timeout: job.Options.Timeout, Retry: 0})
 			// Ambiguous acceptance keeps the lease and invocation identity. Expiry permits recovery.
 		}
 		if errors.Is(err, ErrContinuationProtocol) || busruntime.IsPermanent(err) {

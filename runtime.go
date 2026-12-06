@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/goforj/queue/busruntime"
+	"github.com/goforj/queue/internal/job"
 	"github.com/goforj/queue/internal/runtimehook"
 	"github.com/goforj/queue/internal/workflow"
 )
@@ -213,7 +214,7 @@ func WithLegacyDirectEnvelope() Option {
 // @group Queue
 type Queue struct {
 	q                    queueRuntime
-	jobs                 *workflow.Jobs
+	jobs                 *job.Jobs
 	b                    workflow.Engine
 	workflowMode         runtimehook.WorkflowMode
 	lifecycle            runtimehook.DriverLifecycle
@@ -272,7 +273,7 @@ func newQueueWithDescriptor(q queueRuntime, ro runtimeOptions, descriptor runtim
 			observer:         observer,
 		}
 	}
-	jobs, err := workflow.NewJobs(q, workflow.JobConfig{
+	jobs, err := job.NewJobs(q, job.JobConfig{
 		ContextPropagator: ro.contextPropagator,
 		TranslateError:    descriptor.TranslateJobError, PanicError: descriptor.PanicJobError,
 		Clock:       ro.clock,

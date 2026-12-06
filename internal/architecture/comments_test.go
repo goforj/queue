@@ -15,7 +15,7 @@ import (
 // TestWorkflowProductionDeclarationsAreDocumented keeps the extracted engine aligned with repository comment rules.
 func TestWorkflowProductionDeclarationsAreDocumented(t *testing.T) {
 	repository := repositoryRoot(t)
-	for _, directory := range []string{filepath.Join(repository, "internal", "workflow")} {
+	for _, directory := range []string{filepath.Join(repository, "internal", "workflow"), filepath.Join(repository, "internal", "job")} {
 		for _, missing := range undocumentedProductionDeclarations(t, directory) {
 			t.Errorf("missing name-first declaration comment: %s", missing)
 		}

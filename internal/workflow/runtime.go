@@ -2,18 +2,15 @@ package workflow
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/jobidentity"
 	"github.com/goforj/queue/internal/observation"
 )
 
@@ -77,7 +74,7 @@ func WithoutEphemeralCallbacks() Option {
 // WithObserver installs an event observer for workflow lifecycle facts.
 func WithObserver(observer Observer) Option {
 	return func(r *runtime) {
-		r.observer = observer
+		r.SetObserver(observer)
 	}
 }
 
@@ -94,7 +91,7 @@ func WithStore(store Store) Option {
 func WithClock(clock func() time.Time) Option {
 	return func(r *runtime) {
 		if clock != nil {
-			r.now = clock
+			r.SetClock(clock)
 		}
 	}
 }
@@ -104,7 +101,7 @@ func WithMiddleware(middlewares ...Middleware) Option {
 	return func(r *runtime) {
 		for _, m := range middlewares {
 			if m != nil {
-				r.middlewares = append(r.middlewares, m)
+				r.AddMiddleware(m)
 			}
 		}
 	}
@@ -146,22 +143,11 @@ func newCoordinator(jobs *Jobs, store Store, opts ...Option) *runtime {
 			opt(r)
 		}
 	}
-	jobs.q.BusRegister(ContinuationDeliveryType, r.handleContinuation)
-	jobs.q.BusRegister(internalJobChainNode, r.handleInternalChainNode)
-	jobs.q.BusRegister(internalJobBatchJob, r.handleInternalBatchJob)
-	jobs.q.BusRegister(internalJobCallback, r.handleInternalCallback)
+	jobs.Runtime().BusRegister(ContinuationDeliveryType, r.handleContinuation)
+	jobs.Runtime().BusRegister(internalJobChainNode, r.handleInternalChainNode)
+	jobs.Runtime().BusRegister(internalJobBatchJob, r.handleInternalBatchJob)
+	jobs.Runtime().BusRegister(internalJobCallback, r.handleInternalCallback)
 	return r
-}
-
-// asRuntime narrows compatibility inputs to the transport contract required by workflow orchestration.
-func asRuntime(v any) (busruntime.Runtime, error) {
-	if v == nil {
-		return nil, errors.New("queue is required")
-	}
-	if q, ok := v.(busruntime.Runtime); ok {
-		return q, nil
-	}
-	return nil, fmt.Errorf("queue does not support bus runtime adapter")
 }
 
 type runtime struct {
@@ -385,79 +371,9 @@ func storedJobReceiptFingerprint(job StoredJob) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-// storedJobOutcomeFactID uses deterministic identity only when canonical
-// correlation distinguishes this logical delivery from unrelated legacy or
-// malformed inputs that carry the same type and attempt number.
-func storedJobOutcomeFactID(kind EventKind, outcome storedJobOutcome) string {
-	if kind != EventJobSucceeded || outcome.env.DispatchID == "" || outcome.env.JobID == "" {
-		return newID("evt")
-	}
-	return stableWorkflowFactID(
-		kind,
-		outcome.env.DispatchID,
-		outcome.env.JobID,
-		outcome.env.ChainID,
-		outcome.env.BatchID,
-		outcome.env.Job.Type,
-		storedJobEventKey(outcome.env.Job),
-		outcome.env.Job.Options.Queue,
-		fmt.Sprintf("%d", outcome.env.Attempt),
-	)
-}
-
-// stableWorkflowFactID length-frames logical identity before hashing so a
-// redelivery can republish the same truthful fact without inventing an
-// unrelated identifier or conflating differently partitioned values.
-func stableWorkflowFactID(kind EventKind, identity ...string) string {
-	hash := sha256.New()
-	values := make([]string, 0, len(identity)+2)
-	values = append(values, fmt.Sprintf("%d", eventSchemaVersion), string(kind))
-	values = append(values, identity...)
-	var size [8]byte
-	for _, value := range values {
-		binary.BigEndian.PutUint64(size[:], uint64(len(value)))
-		_, _ = hash.Write(size[:])
-		_, _ = hash.Write([]byte(value))
-	}
-	sum := hash.Sum(nil)
-	return "evt_" + hex.EncodeToString(sum[:16])
-}
-
-// storedJobEventKey keeps workflow facts on the same logical type-and-payload correlation as queue and worker facts.
-func storedJobEventKey(job StoredJob) string {
-	return jobidentity.ObservedKey(job.Type, job.Payload)
-}
-
 // uncommittedMutationError marks state persistence failures for same-attempt infrastructure redelivery.
 func uncommittedMutationError(operation string, err error) error {
 	return busruntime.Uncommitted(fmt.Errorf("%s: %w", operation, err))
-}
-
-// applyDeliveryAttempt replaces the stale envelope attempt with metadata supplied by the physical worker.
-func applyDeliveryAttempt(ctx context.Context, env *envelope) busruntime.DeliveryAttempt {
-	if attempt, ok := busruntime.DeliveryAttemptFromContext(ctx); ok {
-		env.Attempt = attempt.Number
-		return attempt
-	}
-	return busruntime.DeliveryAttempt{
-		Number:   env.Attempt,
-		MaxRetry: env.Job.Options.Retry,
-	}
-}
-
-// eventWaitsForDeliverySettlement identifies positive workflow facts that would be false if broker acknowledgement remains unresolved.
-func eventWaitsForDeliverySettlement(kind EventKind) bool {
-	switch kind {
-	case EventJobSucceeded,
-		EventChainAdvanced,
-		EventChainCompleted,
-		EventBatchProgressed,
-		EventBatchCompleted,
-		EventCallbackSucceeded:
-		return true
-	default:
-		return false
-	}
 }
 
 // runEphemeralCallback converts application panics into callback failures without unwinding committed workflow state.
@@ -472,51 +388,6 @@ func runEphemeralCallback(callback func() error) (err error) {
 		}
 	}()
 	return callback()
-}
-
-// StoredJob is the version-one logical job representation embedded in workflow state and delivery envelopes.
-type StoredJob struct {
-	Type    string     `json:"type"`
-	Payload []byte     `json:"payload"`
-	Options JobOptions `json:"options"`
-}
-
-// toStoredJob validates and serializes an application payload into the stable workflow representation.
-func toStoredJob(job Job) (StoredJob, error) {
-	if job.Type == "" {
-		return StoredJob{}, errors.New("bus job type is required")
-	}
-	payload, err := json.Marshal(job.Payload)
-	if err != nil {
-		return StoredJob{}, err
-	}
-	return StoredJob{
-		Type:    job.Type,
-		Payload: payload,
-		Options: job.Options,
-	}, nil
-}
-
-type envelope struct {
-	Context       json.RawMessage `json:"context,omitempty"`
-	SchemaVersion int             `json:"schema_version"`
-	DispatchID    string          `json:"dispatch_id"`
-	Kind          string          `json:"kind"`
-	JobID         string          `json:"job_id"`
-	ChainID       string          `json:"chain_id,omitempty"`
-	BatchID       string          `json:"batch_id,omitempty"`
-	NodeID        string          `json:"node_id,omitempty"`
-	Attempt       int             `json:"attempt"`
-	Job           StoredJob       `json:"job"`
-	CallbackKind  string          `json:"callback_kind,omitempty"`
-	Error         string          `json:"error,omitempty"`
-}
-
-// newID creates correlation identifiers with the legacy prefix and random hexadecimal shape.
-func newID(prefix string) string {
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	return prefix + "_" + hex.EncodeToString(b[:])
 }
 
 // WithContinuationResource scopes competing recovery runners to one physical queue resource.

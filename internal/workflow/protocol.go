@@ -1,21 +1,24 @@
 package workflow
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"github.com/goforj/queue/internal/job"
+)
 
 const (
 	// ProtocolSchemaVersion identifies the workflow delivery envelope understood by this version of the library.
-	ProtocolSchemaVersion = 1
+	ProtocolSchemaVersion = job.ProtocolSchemaVersion
 	// DirectDeliveryType identifies the retained version-one envelope for legacy
 	// direct jobs and application types that collide with reserved protocol names.
-	DirectDeliveryType = "bus:job"
+	DirectDeliveryType = job.DirectDeliveryType
 	// ChainNodeDeliveryType identifies one sequential workflow node delivery.
-	ChainNodeDeliveryType = "bus:chain:node"
+	ChainNodeDeliveryType = job.ChainNodeDeliveryType
 	// BatchJobDeliveryType identifies one aggregate workflow member delivery.
-	BatchJobDeliveryType = "bus:batch:job"
+	BatchJobDeliveryType = job.BatchJobDeliveryType
 	// ContinuationDeliveryType identifies the versioned durable continuation delivery protocol.
-	ContinuationDeliveryType = "bus:continuation:v1"
+	ContinuationDeliveryType = job.ContinuationDeliveryType
 	// CallbackDeliveryType identifies one ephemeral workflow callback delivery.
-	CallbackDeliveryType = "bus:callback"
+	CallbackDeliveryType = job.CallbackDeliveryType
 )
 
 // ResolvedDelivery contains the logical application identity and workflow
@@ -87,11 +90,4 @@ func ResolveDelivery(deliveryType string, payload []byte) ResolvedDelivery {
 }
 
 // IsDeliveryType reports whether a physical job type belongs to the workflow protocol.
-func IsDeliveryType(deliveryType string) bool {
-	switch deliveryType {
-	case DirectDeliveryType, ChainNodeDeliveryType, BatchJobDeliveryType, CallbackDeliveryType, ContinuationDeliveryType:
-		return true
-	default:
-		return false
-	}
-}
+func IsDeliveryType(deliveryType string) bool { return job.IsDeliveryType(deliveryType) }

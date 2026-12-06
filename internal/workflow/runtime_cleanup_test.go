@@ -227,9 +227,9 @@ func TestBatchCallbackEnvelopesCompleteInReverseOrder(t *testing.T) {
 	var events []Event
 	runtime := &runtime{
 		store: store,
-		Jobs: &Jobs{now: time.Now, observer: ObserverFunc(func(_ context.Context, event Event) {
+		Jobs: newConfiguredTestJobs(t, JobConfig{Clock: time.Now, Observer: ObserverFunc(func(_ context.Context, event Event) {
 			events = append(events, event)
-		})},
+		})}),
 		chainCallbacks: make(map[string]chainCallbacks),
 		batchCallbacks: map[string]batchCallbacks{
 			batchID: {
@@ -320,10 +320,8 @@ func TestConcurrentBatchProgressUsesPerDeliverySnapshot(t *testing.T) {
 	}
 	var progressCalls atomic.Int32
 	runtime := &runtime{
-		store: store,
-		Jobs: &Jobs{now: time.Now, handlers: map[string]Handler{
-			"batch:item": func(context.Context, Context) error { return nil },
-		}},
+		store:          store,
+		Jobs:           newConfiguredTestJobs(t, JobConfig{Clock: time.Now}),
 		chainCallbacks: make(map[string]chainCallbacks),
 		batchCallbacks: map[string]batchCallbacks{
 			batchID: {
@@ -334,6 +332,8 @@ func TestConcurrentBatchProgressUsesPerDeliverySnapshot(t *testing.T) {
 			},
 		},
 	}
+
+	runtime.Register("batch:item", func(context.Context, Context) error { return nil })
 
 	delivery := func(jobID string) testInboundJob {
 		payload, err := json.Marshal(envelope{
