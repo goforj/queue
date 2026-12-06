@@ -3,7 +3,7 @@ module github.com/goforj/queue/driver/rabbitmqqueue
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.4.1
+	github.com/goforj/queue v0.5.0
 	github.com/rabbitmq/amqp091-go v1.17.0
 )
 
