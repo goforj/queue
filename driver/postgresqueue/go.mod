@@ -3,8 +3,8 @@ module github.com/goforj/queue/driver/postgresqueue
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.5.0
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.0
+	github.com/goforj/queue v0.5.1
+	github.com/goforj/queue/driver/sqlqueuecore v0.5.1
 	github.com/jackc/pgx/v5 v5.13.0
 )
 
