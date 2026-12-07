@@ -2647,7 +2647,15 @@ func runIntegrationScenariosSuite(t *testing.T, fx scenarioFixture) {
 
 	t.Run("scenario_soak_mixed_load", func(t *testing.T) {
 		if os.Getenv("RUN_SOAK") != "1" {
-			t.Skip("set RUN_SOAK=1 to enable long-running soak step")
+			t.Skip("set RUN_SOAK=1 to enable the soak scenario")
+		}
+		if value := os.Getenv("QUEUE_SOAK_DURATION"); value != "" {
+			duration, err := time.ParseDuration(value)
+			if err != nil || duration <= 0 {
+				t.Fatalf("QUEUE_SOAK_DURATION must be a positive Go duration, got %q", value)
+			}
+			runTimedQueueSoak(t, fx, q, w, duration)
+			return
 		}
 		requireScenarioNoErr(t, "soak_worker_start", (w).StartWorkers(context.Background()))
 
@@ -2677,28 +2685,7 @@ func runIntegrationScenariosSuite(t *testing.T, fx scenarioFixture) {
 				defer wg.Done()
 				for i := 0; i < perProducer; i++ {
 					id := startID + i
-					job := NewJob(jobType).
-						Payload(scenarioPayload{ID: id, Name: "soak"}).
-						OnQueue(fx.queueName)
-					if id%5 == 0 {
-						job = job.Delay(30 * time.Millisecond)
-					}
-					if id%6 == 0 {
-						timeout := 250 * time.Millisecond
-						if fx.forceTimeout {
-							timeout = 2 * time.Second
-						}
-						job = job.Timeout(timeout)
-					}
-					if id%8 == 0 {
-						job = job.Retry(1)
-						if fx.supportsBackoff {
-							job = job.Backoff(80 * time.Millisecond)
-						}
-					}
-					if id%10 == 0 {
-						job = job.UniqueFor(1 * time.Second)
-					}
+					job := newSoakJob(fx, jobType, id, scenarioPayload{ID: id, Name: "soak"})
 					if err := q.Dispatch(context.Background(), job); err != nil {
 						errCh <- err
 						return
