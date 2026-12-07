@@ -3,7 +3,7 @@ module github.com/goforj/queue/driver/natsqueue
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.5.0
+	github.com/goforj/queue v0.5.1
 	github.com/nats-io/nats.go v1.56.0
 )
 

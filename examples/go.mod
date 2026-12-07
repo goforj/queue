@@ -23,16 +23,16 @@ replace github.com/goforj/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 replace github.com/goforj/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
-	github.com/goforj/queue v0.5.0
-	github.com/goforj/queue/driver/mysqlqueue v0.5.0
-	github.com/goforj/queue/driver/natsqueue v0.5.0
-	github.com/goforj/queue/driver/postgresqueue v0.5.0
-	github.com/goforj/queue/driver/rabbitmqqueue v0.5.0
-	github.com/goforj/queue/driver/redisqueue v0.5.0
-	github.com/goforj/queue/driver/sqlitequeue v0.5.0
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.0
-	github.com/goforj/queue/driver/sqsqueue v0.5.0
-	github.com/goforj/queue/driver/temporalqueue v0.5.0
+	github.com/goforj/queue v0.5.1
+	github.com/goforj/queue/driver/mysqlqueue v0.5.1
+	github.com/goforj/queue/driver/natsqueue v0.5.1
+	github.com/goforj/queue/driver/postgresqueue v0.5.1
+	github.com/goforj/queue/driver/rabbitmqqueue v0.5.1
+	github.com/goforj/queue/driver/redisqueue v0.5.1
+	github.com/goforj/queue/driver/sqlitequeue v0.5.1
+	github.com/goforj/queue/driver/sqlqueuecore v0.5.1
+	github.com/goforj/queue/driver/sqsqueue v0.5.1
+	github.com/goforj/queue/driver/temporalqueue v0.5.1
 )
 
 require (
