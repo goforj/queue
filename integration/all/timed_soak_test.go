@@ -146,6 +146,7 @@ func runTimedQueueSoak(t *testing.T, fx scenarioFixture, q QueueRuntime, w runti
 	t.Logf("[%s] immediate_p95=%s immediate_p99=%s delayed_p95=%s delayed_p99=%s", fx.name,
 		soakPercentile(immediate, 95), soakPercentile(immediate, 99), soakPercentile(delayed, 95), soakPercentile(delayed, 99))
 	t.Logf("[%s] longest_dispatch=%s dispatches_over_5s=%d", fx.name, longestDispatch.Round(time.Millisecond), slowDispatches)
+	reportScenarioDuration(t, fx.name, "scenario_soak_mixed_load", time.Since(started))
 	requireScenarioTrue(t, "timed_soak_dispatched", dispatched > 0, "no jobs dispatched during %s", duration)
 	requireScenarioTrue(t, "timed_soak_delivery", missing == 0 && deliveries.duplicates == 0 && unexpected == 0,
 		"missing=%d duplicate_deliveries=%d unexpected=%d", missing, deliveries.duplicates, unexpected)
