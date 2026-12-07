@@ -143,7 +143,7 @@ INTEGRATION_BACKEND=redis,postgres RUN_SOAK=1 QUEUE_SOAK_DURATION=1h \
   -run '^TestIntegrationScenarios_AllBackends$/^(redis|postgres)$/^scenario_soak_mixed_load$' ./all
 ```
 
-Each backend receives up to 100 jobs per second. The summary reports the observed dispatch rate, peak backlog, drain time, and time from dispatch to handler start. The test reconciles job IDs after draining and fails on missing, duplicate, or unexpected deliveries.
+Each backend receives up to 100 jobs per second. The summary reports the dispatch rate, peak backlog, drain time, and time from dispatch to handler start. Each dispatch gets a 15-second context deadline. The summary counts dispatches that take more than five seconds. The test reconciles job IDs after draining and fails on missing, duplicate, or unexpected deliveries.
 
 ## Timing guardrails
 

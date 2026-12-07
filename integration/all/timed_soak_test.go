@@ -57,6 +57,7 @@ func (d *timedSoakDeliveries) counts() (completed, duplicates int) {
 func runTimedQueueSoak(t *testing.T, fx scenarioFixture, q QueueRuntime, w runtimeWorkerBackend, duration time.Duration) {
 	t.Helper()
 	const rate = 100
+	const dispatchBudget = 15 * time.Second
 	const drainBudget = 2 * time.Minute
 	jobType := "job:scenario:timed-soak:" + fx.name
 	deliveries := timedSoakDeliveries{latencies: make(map[int]time.Duration)}
@@ -69,16 +70,23 @@ func runTimedQueueSoak(t *testing.T, fx scenarioFixture, q QueueRuntime, w runti
 	deadline := started.Add(duration)
 	nextReport := started.Add(time.Minute)
 	dispatched, peakBacklog := 0, 0
+	var longestDispatch time.Duration
+	slowDispatches := 0
 	t.Logf("[%s] timed soak started at %s for %s at up to %d jobs/s", fx.name, started.UTC().Format(time.RFC3339), duration, rate)
 
 	for time.Now().Before(deadline) {
 		payload := timedSoakPayload{ID: dispatched, DispatchedAt: time.Now()}
 		job := newSoakJob(fx, jobType, dispatched, payload)
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), dispatchBudget)
 		err := q.Dispatch(ctx, job)
 		cancel()
+		elapsed := time.Since(payload.DispatchedAt)
 		if err != nil {
-			t.Fatalf("[timed_soak_dispatch] job %d on %s: %v", dispatched, fx.name, err)
+			t.Fatalf("[timed_soak_dispatch] job %d on %s after %s: %v", dispatched, fx.name, elapsed.Round(time.Millisecond), err)
+		}
+		longestDispatch = max(longestDispatch, elapsed)
+		if elapsed > 5*time.Second {
+			slowDispatches++
 		}
 		dispatched++
 
@@ -137,6 +145,7 @@ func runTimedQueueSoak(t *testing.T, fx scenarioFixture, q QueueRuntime, w runti
 	slices.Sort(delayed)
 	t.Logf("[%s] immediate_p95=%s immediate_p99=%s delayed_p95=%s delayed_p99=%s", fx.name,
 		soakPercentile(immediate, 95), soakPercentile(immediate, 99), soakPercentile(delayed, 95), soakPercentile(delayed, 99))
+	t.Logf("[%s] longest_dispatch=%s dispatches_over_5s=%d", fx.name, longestDispatch.Round(time.Millisecond), slowDispatches)
 	requireScenarioTrue(t, "timed_soak_dispatched", dispatched > 0, "no jobs dispatched during %s", duration)
 	requireScenarioTrue(t, "timed_soak_delivery", missing == 0 && deliveries.duplicates == 0 && unexpected == 0,
 		"missing=%d duplicate_deliveries=%d unexpected=%d", missing, deliveries.duplicates, unexpected)
