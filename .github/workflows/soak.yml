@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ga_soak_minutes:
-        description: "Requested GA soak duration (minutes) for soak-ga job metadata"
+        description: "Minutes to sustain load in a manually started soak"
         required: false
         default: "15"
         type: string
@@ -196,8 +196,8 @@ jobs:
             echo "started_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > ".artifacts/soak-ga-${{ matrix.backend }}-meta.txt"
 
-          go test -tags=integration ./integration/... \
-            -run '^TestIntegrationScenarios_AllBackends$' \
+          QUEUE_SOAK_DURATION="${REQUESTED_SOAK_MINUTES}m" go test -tags=integration -timeout=175m ./integration/all \
+            -run '^TestIntegrationScenarios_AllBackends$/./^scenario_soak_mixed_load$' \
             -count=1 -v \
             | tee ".artifacts/soak-ga-${{ matrix.backend }}.log"
 

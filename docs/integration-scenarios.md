@@ -38,7 +38,7 @@ Named scenarios currently enforced:
 - `scenario_config_option_fuzz`
 - `scenario_shutdown_idempotent`
 
-Optional long-run scenario (enabled with `RUN_SOAK=1`):
+Optional soak scenario (enabled with `RUN_SOAK=1`):
 - `scenario_soak_mixed_load`
 
 Scheduled Redis fault scenario (enabled with `RUN_CHAOS=1`):
@@ -97,11 +97,6 @@ What this proves today:
 
 ## Next scenarios
 
-High-concurrency soak (long-running)
-- Candidate scenario: `scenario_soak_mixed_load` extensions.
-- Goal: extend with longer durations and tighter throughput/latency assertions.
-- Status: planned (tag-gated).
-
 Large and edge payload behavior
 - Candidate scenario: `scenario_payload_bind_invalid_json`.
 - Goal: verify near-limit payloads, empty payloads, malformed payload decode handling.
@@ -136,7 +131,19 @@ Observability contract
 
 - `smoke`: always-on integration scenarios (current baseline).
 - `chaos`: scheduled fault-injection and recovery scenarios (`TestIntegrationChaos_RedisBrokerDisconnectRedelivery`, `scenario_dispatch_during_broker_fault`, `scenario_consume_after_broker_recovery`, `scenario_worker_restart_recovery`, `scenario_worker_restart_delay_recovery`, and race-heavy scenarios).
-- `soak`: extended runtime scenarios; isolated from normal CI when needed.
+- `soak`: extended runtime scenarios for local runs and manual workflow dispatches.
+
+## Run a timed soak locally
+
+With Docker running, start a one-hour soak from the repository root. The test starts disposable Redis and PostgreSQL containers.
+
+```sh
+INTEGRATION_BACKEND=redis,postgres RUN_SOAK=1 QUEUE_SOAK_DURATION=1h \
+  go -C integration test -tags=integration -count=1 -timeout=70m -v \
+  -run '^TestIntegrationScenarios_AllBackends$/^(redis|postgres)$/^scenario_soak_mixed_load$' ./all
+```
+
+Each backend receives up to 100 jobs per second. The summary reports the observed dispatch rate, peak backlog, drain time, and time from dispatch to handler start. The test reconciles job IDs after draining and fails on missing, duplicate, or unexpected deliveries.
 
 ## Timing guardrails
 
