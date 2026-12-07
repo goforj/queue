@@ -1,12 +1,14 @@
 package redisqueue
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"strconv"
 	"strings"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/goforj/queue"
 	"github.com/goforj/queue/queuecore"
+	"github.com/google/uuid"
 	backend "github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 )
@@ -247,8 +250,9 @@ func (d *redisQueue) Dispatch(ctx context.Context, job queue.Job) error {
 	if parsed.UniqueTTL > 0 && parsed.UniqueTTL < redisMinimumUniqueTTL {
 		return fmt.Errorf("redis unique ttl must be >= %s", redisMinimumUniqueTTL)
 	}
-	backendOpts := make([]backend.Option, 0, 5)
-	backendOpts = append(backendOpts, backend.Queue(parsed.QueueName))
+	taskID := uuid.NewString()
+	backendOpts := make([]backend.Option, 0, 6)
+	backendOpts = append(backendOpts, backend.Queue(parsed.QueueName), backend.TaskID(taskID))
 	if parsed.Timeout != nil {
 		backendOpts = append(backendOpts, backend.Timeout(*parsed.Timeout))
 	} else {
@@ -306,6 +310,10 @@ func (d *redisQueue) Dispatch(ctx context.Context, job queue.Job) error {
 		backendOpts = append(backendOpts, backend.Unique(parsed.UniqueTTL))
 	}
 	_, err := d.client.Enqueue(task, backendOpts...)
+	if (errors.Is(err, backend.ErrTaskIDConflict) || errors.Is(err, backend.ErrDuplicateTask)) &&
+		d.confirmEnqueuedTask(parsed.QueueName, taskID, task) {
+		return nil
+	}
 	if errors.Is(err, backend.ErrDuplicateTask) {
 		if !logicalUnique {
 			return queuecore.ErrDuplicate
@@ -319,6 +327,16 @@ func (d *redisQueue) Dispatch(ctx context.Context, job queue.Job) error {
 	}
 	// Other enqueue errors may arrive after Redis committed the task. Retaining the claim fails closed until its TTL instead of admitting a duplicate retry.
 	return err
+}
+
+// confirmEnqueuedTask verifies a committed publish when a replayed enqueue reports a conflict.
+func (d *redisQueue) confirmEnqueuedTask(queueName, taskID string, task *backend.Task) bool {
+	if d.inspector == nil {
+		return false
+	}
+	existing, err := d.inspector.GetTaskInfo(queueName, taskID)
+	return err == nil && existing.ID == taskID && existing.Queue == queueName && existing.Type == task.Type() &&
+		bytes.Equal(existing.Payload, task.Payload()) && maps.Equal(existing.Headers, task.Headers())
 }
 
 // redisLogicalUniqueKey isolates goforj claims from Asynq's private key namespace.

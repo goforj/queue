@@ -77,7 +77,9 @@ func runTimedQueueSoak(t *testing.T, fx scenarioFixture, q QueueRuntime, w runti
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		err := q.Dispatch(ctx, job)
 		cancel()
-		requireScenarioNoErr(t, "timed_soak_dispatch", err)
+		if err != nil {
+			t.Fatalf("[timed_soak_dispatch] job %d on %s: %v", dispatched, fx.name, err)
+		}
 		dispatched++
 
 		completed, duplicates := deliveries.counts()
