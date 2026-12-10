@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/serviceerror"
@@ -19,6 +17,8 @@ import (
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 )
 
 // TestGenericDeliveryValidatesOriginalAuthorityBeforeHandler checks actual SDK activity context against independently supplied original history.

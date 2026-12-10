@@ -2,9 +2,9 @@ package temporalqueue
 
 import (
 	"errors"
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/job"
 )
 
 // errUnsupportedOutcome excludes SQL-style budget-free redelivery from Temporal's bounded activity policy.

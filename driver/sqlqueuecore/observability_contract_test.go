@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 )
 
 // TestRecoverStaleProcessingEmitsCountFacts verifies bulk recovery reports one

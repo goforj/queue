@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/temporalqueue"
-	"github.com/goforj/queue/queueconfig"
 	"go.temporal.io/sdk/client"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/temporalqueue"
+	"goforj.dev/queue/queueconfig"
 )
 
 // crashWitness records an external effect independently of worker process memory.

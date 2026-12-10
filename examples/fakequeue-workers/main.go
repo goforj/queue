@@ -7,7 +7,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 func main() {

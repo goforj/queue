@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 
-	"github.com/goforj/queue/internal/jobidentity"
+	"goforj.dev/queue/internal/jobidentity"
 )
 
 const driverUniqueKeyVersion = "goforj:queue:unique:v1"

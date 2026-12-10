@@ -14,9 +14,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/uniqueness"
-	"github.com/goforj/queue/queuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/uniqueness"
+	"goforj.dev/queue/queuecore"
 )
 
 type sqsMessage struct {

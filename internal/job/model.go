@@ -10,9 +10,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/jobidentity"
-	"github.com/goforj/queue/internal/observation"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/jobidentity"
+	"goforj.dev/queue/internal/observation"
 )
 
 const (

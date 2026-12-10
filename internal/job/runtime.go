@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 // asRuntime narrows compatibility inputs to the transport contract required by job execution.

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	. "goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 // TestSQLiteIntegrationCanonicalUniqueAcrossPublicClients verifies SQL claiming and logical envelope identity in one public composition.

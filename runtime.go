@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/job"
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/job"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // Permanent marks an error as terminal so workers do not spend the remaining application retry budget on it.

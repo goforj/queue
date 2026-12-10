@@ -17,11 +17,11 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/driver/sqlitequeue"
-	"github.com/goforj/queue/integration/testenv"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/driver/sqlitequeue"
+	"goforj.dev/queue/integration/testenv"
 	_ "modernc.org/sqlite"
 )
 

@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/taskqueue/v1"
@@ -17,6 +15,8 @@ import (
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 )
 
 // authorityDecodeFixture separates temporary adapter availability from deterministic original-input rejection.

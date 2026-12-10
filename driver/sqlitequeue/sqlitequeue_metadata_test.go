@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/sqlqueuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/sqlqueuecore"
 )
 
 // TestSQLiteDirectMetadataRoundTrip verifies a fresh SQL schema retains direct

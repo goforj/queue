@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/temporalqueue"
-	"github.com/goforj/queue/queueconfig"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/temporalqueue"
+	"goforj.dev/queue/queueconfig"
 )
 
 // newDriverResource creates the public production driver against the pinned local server.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 type runtimeHookWorkerStub struct{}

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/driverbridge"
-	"github.com/goforj/queue/queueconfig"
-	"github.com/goforj/queue/queuecore"
 	backend "github.com/hibiken/asynq"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/driverbridge"
+	"goforj.dev/queue/queueconfig"
+	"goforj.dev/queue/queuecore"
 )
 
 // ServerLogLevel configures Redis worker server log verbosity.

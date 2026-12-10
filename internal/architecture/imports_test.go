@@ -15,11 +15,11 @@ import (
 func TestJobDependencyDirection(t *testing.T) {
 	repository := repositoryRoot(t)
 	assertProductionImportsExclude(t, filepath.Join(repository, "internal", "job"), map[string]struct{}{
-		"github.com/goforj/queue":                      {},
-		"github.com/goforj/queue/queuecore":            {},
-		"github.com/goforj/workflow":                   {},
-		"github.com/goforj/queue/internal/workflow":    {},
-		"github.com/goforj/queue/internal/runtimehook": {},
+		"goforj.dev/queue":                      {},
+		"goforj.dev/queue/queuecore":            {},
+		"github.com/goforj/workflow":            {},
+		"goforj.dev/queue/internal/workflow":    {},
+		"goforj.dev/queue/internal/runtimehook": {},
 	})
 }
 

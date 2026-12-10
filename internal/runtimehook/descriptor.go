@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/internal/job"
 )
 
 // Settings retains typed effective options and explicit caller provenance.

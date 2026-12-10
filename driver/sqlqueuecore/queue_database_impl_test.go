@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/queuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/queuecore"
 )
 
 // TestDatabaseStartAfterShutdownRejectsFalseRestart verifies direct core callers cannot receive success after workers and resources stopped.

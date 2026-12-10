@@ -8,7 +8,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	"time"
 )
 

@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue/driver/sqlitequeue"
+import "goforj.dev/queue/driver/sqlitequeue"
 
 func main() {
 	q, err := sqlitequeue.New("file:queue.db?_busy_timeout=5000")

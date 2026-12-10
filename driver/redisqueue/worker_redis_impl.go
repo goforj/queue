@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/queuecore"
 	backend "github.com/hibiken/asynq"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/queuecore"
 )
 
 type server interface {

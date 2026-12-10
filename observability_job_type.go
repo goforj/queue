@@ -1,6 +1,6 @@
 package queue
 
-import "github.com/goforj/queue/internal/jobidentity"
+import "goforj.dev/queue/internal/jobidentity"
 
 // ObservedJobMetadata contains application identity and correlation resolved
 // from direct driver metadata or a legacy internal delivery envelope.

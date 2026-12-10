@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/redisqueue"
-	"github.com/goforj/queue/integration/testenv"
-	"github.com/goforj/queue/queueconfig"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/redisqueue"
+	"goforj.dev/queue/integration/testenv"
+	"goforj.dev/queue/queueconfig"
 )
 
 type sentTraceKey struct{}

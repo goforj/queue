@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue"
+import "goforj.dev/queue"
 
 func main() {
 	// NewNull creates a Queue on the null backend.

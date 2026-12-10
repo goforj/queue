@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/contextpropagation"
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/contextpropagation"
+	"goforj.dev/queue/internal/job"
 )
 
 // ContextPropagator transfers selected context metadata across job deliveries.

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"goforj.dev/queue"
 )
 
 // TestRabbitMQDirectDeliveryMetadataRoundTrip verifies producer framing, worker

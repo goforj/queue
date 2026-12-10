@@ -6,7 +6,7 @@
 package main
 
 import (
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	"time"
 )
 

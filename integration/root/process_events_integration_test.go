@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	"goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 type processEventRecorder struct {

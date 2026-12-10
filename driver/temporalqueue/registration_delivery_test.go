@@ -6,10 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/job"
-	"github.com/goforj/queue/internal/runtimehook"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/taskqueue/v1"
@@ -19,6 +15,10 @@ import (
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/job"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // logicalRegistrationBarrier holds physical registration after Jobs has installed the logical handler.

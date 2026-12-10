@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 type queueRuntime interface {
@@ -1473,17 +1473,17 @@ func runtimeReadyCheck(ctx context.Context, raw any) error {
 func optionalDriverMovedError(driver Driver) error {
 	switch driver {
 	case DriverTemporal:
-		return fmt.Errorf("temporal driver is optional; use github.com/goforj/queue/driver/temporalqueue")
+		return fmt.Errorf("temporal driver is optional; use goforj.dev/queue/driver/temporalqueue")
 	case DriverRedis:
-		return fmt.Errorf("redis driver moved; use github.com/goforj/queue/driver/redisqueue")
+		return fmt.Errorf("redis driver moved; use goforj.dev/queue/driver/redisqueue")
 	case DriverNATS:
-		return fmt.Errorf("nats driver moved; use github.com/goforj/queue/driver/natsqueue")
+		return fmt.Errorf("nats driver moved; use goforj.dev/queue/driver/natsqueue")
 	case DriverSQS:
-		return fmt.Errorf("sqs driver moved; use github.com/goforj/queue/driver/sqsqueue")
+		return fmt.Errorf("sqs driver moved; use goforj.dev/queue/driver/sqsqueue")
 	case DriverRabbitMQ:
-		return fmt.Errorf("rabbitmq driver moved; use github.com/goforj/queue/driver/rabbitmqqueue")
+		return fmt.Errorf("rabbitmq driver moved; use goforj.dev/queue/driver/rabbitmqqueue")
 	case DriverDatabase:
-		return fmt.Errorf("database drivers moved; use github.com/goforj/queue/driver/{mysqlqueue,postgresqueue,sqlitequeue}")
+		return fmt.Errorf("database drivers moved; use goforj.dev/queue/driver/{mysqlqueue,postgresqueue,sqlitequeue}")
 	default:
 		return fmt.Errorf("unsupported queue driver %q", driver)
 	}

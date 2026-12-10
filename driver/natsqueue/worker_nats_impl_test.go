@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/queuecore"
 	"github.com/nats-io/nats.go"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/queuecore"
 )
 
 type natsWorkerSubscriptionStub struct {

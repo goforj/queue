@@ -1,12 +1,12 @@
-module github.com/goforj/queue/driver/redisqueue
+module goforj.dev/queue/driver/redisqueue
 
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.5.1
 	github.com/google/uuid v1.6.0
 	github.com/hibiken/asynq v0.26.0
 	github.com/redis/go-redis/v9 v9.24.0
+	goforj.dev/queue v0.6.0
 )
 
 require (
@@ -20,4 +20,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/goforj/queue => ../..
+replace goforj.dev/queue => ../..

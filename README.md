@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-    <a href="https://pkg.go.dev/github.com/goforj/queue"><img src="https://pkg.go.dev/badge/github.com/goforj/queue.svg" alt="Go Reference"></a>
+    <a href="https://pkg.go.dev/goforj.dev/queue"><img src="https://pkg.go.dev/badge/goforj.dev/queue.svg" alt="Go Reference"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
     <a href="https://github.com/goforj/queue/actions"><img src="https://github.com/goforj/queue/actions/workflows/test.yml/badge.svg" alt="Go Test"></a>
     <a href="https://golang.org"><img src="https://img.shields.io/badge/go-1.27+-blue?logo=go" alt="Go version"></a>
@@ -17,7 +17,7 @@
 <!-- goforj:release-badges:end -->
     <a href="https://codecov.io/gh/goforj/queue"><img src="https://codecov.io/gh/goforj/queue/graph/badge.svg?token=40Z5UQATME"/></a>
 <!-- test-count:embed:start -->
-    <img src="https://img.shields.io/badge/unit_tests-436-brightgreen" alt="Unit tests (executed count)">
+    <img src="https://img.shields.io/badge/unit_tests-437-brightgreen" alt="Unit tests (executed count)">
     <img src="https://img.shields.io/badge/integration_tests-603-blue" alt="Integration tests (executed count)">
 <!-- test-count:embed:end -->
 
@@ -35,7 +35,7 @@
 ## Installation
 
 ```bash
-go get github.com/goforj/queue
+go get goforj.dev/queue
 ```
 
 Upgrading from v0.4.1? Upgrade the root and driver modules together. If you use chains, batches, callbacks, continuations, or Queue-hosted Temporal workflows, follow the [v0.4.1 cutover guide](docs/direct-delivery-migration.md#queue-v041-orchestration-cutover).
@@ -54,7 +54,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // Receipt holds the address the job needs.
@@ -110,7 +110,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // Receipt holds the address the job needs.
@@ -185,14 +185,14 @@ Driver backends live in separate packages so applications only import/link the o
 package main
 
 import (
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/mysqlqueue"
-	"github.com/goforj/queue/driver/natsqueue"
-	"github.com/goforj/queue/driver/postgresqueue"
-	"github.com/goforj/queue/driver/rabbitmqqueue"
-	"github.com/goforj/queue/driver/redisqueue"
-	"github.com/goforj/queue/driver/sqlitequeue"
-	"github.com/goforj/queue/driver/sqsqueue"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/mysqlqueue"
+	"goforj.dev/queue/driver/natsqueue"
+	"goforj.dev/queue/driver/postgresqueue"
+	"goforj.dev/queue/driver/rabbitmqqueue"
+	"goforj.dev/queue/driver/redisqueue"
+	"goforj.dev/queue/driver/sqlitequeue"
+	"goforj.dev/queue/driver/sqsqueue"
 )
 
 func main() {
@@ -222,7 +222,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 func main() {
@@ -524,7 +524,7 @@ Handler panics now emit `process_failed` before the original panic value is reth
 ## Examples
 
 Runnable examples live in the separate `examples` module ([`./examples`](./examples)).
-They are not included when applications import `github.com/goforj/queue`, which keeps dependency graphs and build/link overhead smaller.
+They are not included when applications import `goforj.dev/queue`, which keeps dependency graphs and build/link overhead smaller.
 
 ## Admin Support
 

@@ -1,15 +1,15 @@
-module github.com/goforj/queue/driver/mysqlqueue
+module goforj.dev/queue/driver/mysqlqueue
 
 go 1.27.0
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
-	github.com/goforj/queue v0.5.1
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.1
+	goforj.dev/queue v0.6.0
+	goforj.dev/queue/driver/sqlqueuecore v0.6.0
 )
 
 require filippo.io/edwards25519 v1.2.0 // indirect
 
-replace github.com/goforj/queue => ../..
+replace goforj.dev/queue => ../..
 
-replace github.com/goforj/queue/driver/sqlqueuecore => ../sqlqueuecore
+replace goforj.dev/queue/driver/sqlqueuecore => ../sqlqueuecore

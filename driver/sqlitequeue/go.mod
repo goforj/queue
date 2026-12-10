@@ -1,10 +1,10 @@
-module github.com/goforj/queue/driver/sqlitequeue
+module goforj.dev/queue/driver/sqlitequeue
 
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.5.1
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.1
+	goforj.dev/queue v0.6.0
+	goforj.dev/queue/driver/sqlqueuecore v0.6.0
 	modernc.org/sqlite v1.63.0
 )
 
@@ -20,6 +20,6 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/goforj/queue => ../..
+replace goforj.dev/queue => ../..
 
-replace github.com/goforj/queue/driver/sqlqueuecore => ../sqlqueuecore
+replace goforj.dev/queue/driver/sqlqueuecore => ../sqlqueuecore

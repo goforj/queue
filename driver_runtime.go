@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 type driverQueueBackend interface {

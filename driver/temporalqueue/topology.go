@@ -8,10 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/runtimehook"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // Routing describes the resource's resolved private job transport worker roles.

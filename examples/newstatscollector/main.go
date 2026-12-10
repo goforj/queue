@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue"
+import "goforj.dev/queue"
 
 func main() {
 	// NewStatsCollector creates an event collector for queue counters.

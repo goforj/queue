@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/internal/job"
 )
 
 type middlewareRateLimiterFunc func(context.Context, string) (bool, time.Duration, error)

@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue/driver/sqsqueue"
+import "goforj.dev/queue/driver/sqsqueue"
 
 func main() {
 	q, err := sqsqueue.New("us-east-1")

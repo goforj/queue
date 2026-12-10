@@ -89,12 +89,12 @@ If the old deployment needs more time to drain, keep its workers on the original
 
 ### Upgrade the root and driver modules together
 
-An application that only dispatches ordinary jobs still needs compatible driver versions. Upgrade `github.com/goforj/queue` and every Queue driver module the application uses in the same change. For SQLite, PostgreSQL, or MySQL, include `github.com/goforj/queue/driver/sqlqueuecore`. Pin the same release tag for each module. For example, set `QUEUE_VERSION` to the target release tag and run these commands for an application that uses PostgreSQL:
+An application that only dispatches ordinary jobs still needs compatible driver versions. Upgrade `goforj.dev/queue` and every Queue driver module the application uses in the same change. For SQLite, PostgreSQL, or MySQL, include `goforj.dev/queue/driver/sqlqueuecore`. Pin the same release tag for each module. For example, set `QUEUE_VERSION` to the target release tag and run these commands for an application that uses PostgreSQL:
 
 ```sh
-GOWORK=off go get "github.com/goforj/queue@${QUEUE_VERSION}" \
-  "github.com/goforj/queue/driver/postgresqueue@${QUEUE_VERSION}" \
-  "github.com/goforj/queue/driver/sqlqueuecore@${QUEUE_VERSION}"
+GOWORK=off go get "goforj.dev/queue@${QUEUE_VERSION}" \
+  "goforj.dev/queue/driver/postgresqueue@${QUEUE_VERSION}" \
+  "goforj.dev/queue/driver/sqlqueuecore@${QUEUE_VERSION}"
 GOWORK=off go test ./...
 ```
 

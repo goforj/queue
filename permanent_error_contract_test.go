@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // TestPublicPermanentStopsRetries verifies applications can declare terminal errors without depending on an internal runtime package.

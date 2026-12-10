@@ -3,7 +3,7 @@ package queue
 import (
 	"fmt"
 
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // Register internal bridge/test hooks in package init to avoid import cycles.

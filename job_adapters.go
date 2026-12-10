@@ -3,7 +3,7 @@ package queue
 import (
 	"context"
 
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/internal/job"
 )
 
 // cloneJobPayload preserves nil-versus-empty payload semantics while isolating mutable bytes.

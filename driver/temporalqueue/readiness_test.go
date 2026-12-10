@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/runtimehook"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // healthClientFixture separates a lazy client from a successful or failed readiness RPC.

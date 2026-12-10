@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/uniqueness"
-	"github.com/goforj/queue/queuecore"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/uniqueness"
+	"goforj.dev/queue/queuecore"
 )
 
 const rabbitPublishConfirmationTimeout = 15 * time.Second

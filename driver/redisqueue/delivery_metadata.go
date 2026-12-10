@@ -3,7 +3,7 @@ package redisqueue
 import (
 	"encoding/json"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 const redisDriverJobMetadataHeader = "goforj-queue-driver-job-metadata"

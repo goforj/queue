@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	"goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 func testQueueDriver(q QueueRuntime) queue.Driver {

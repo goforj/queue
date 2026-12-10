@@ -1,44 +1,44 @@
-module github.com/goforj/queue/integration
+module goforj.dev/queue/integration
 
 go 1.27.0
 
-replace github.com/goforj/queue => ./..
+replace goforj.dev/queue => ./..
 
-replace github.com/goforj/queue/driver/natsqueue => ../driver/natsqueue
+replace goforj.dev/queue/driver/natsqueue => ../driver/natsqueue
 
-replace github.com/goforj/queue/driver/sqlqueuecore => ../driver/sqlqueuecore
+replace goforj.dev/queue/driver/sqlqueuecore => ../driver/sqlqueuecore
 
-replace github.com/goforj/queue/driver/mysqlqueue => ../driver/mysqlqueue
+replace goforj.dev/queue/driver/mysqlqueue => ../driver/mysqlqueue
 
-replace github.com/goforj/queue/driver/postgresqueue => ../driver/postgresqueue
+replace goforj.dev/queue/driver/postgresqueue => ../driver/postgresqueue
 
-replace github.com/goforj/queue/driver/sqlitequeue => ../driver/sqlitequeue
+replace goforj.dev/queue/driver/sqlitequeue => ../driver/sqlitequeue
 
-replace github.com/goforj/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
+replace goforj.dev/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 
-replace github.com/goforj/queue/driver/redisqueue => ../driver/redisqueue
+replace goforj.dev/queue/driver/redisqueue => ../driver/redisqueue
 
-replace github.com/goforj/queue/driver/sqsqueue => ../driver/sqsqueue
+replace goforj.dev/queue/driver/sqsqueue => ../driver/sqsqueue
 
-replace github.com/goforj/queue/driver/temporalqueue => ../driver/temporalqueue
+replace goforj.dev/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
-	github.com/goforj/queue v0.5.1
-	github.com/goforj/queue/driver/mysqlqueue v0.5.1
-	github.com/goforj/queue/driver/natsqueue v0.5.1
-	github.com/goforj/queue/driver/postgresqueue v0.5.1
-	github.com/goforj/queue/driver/rabbitmqqueue v0.5.1
-	github.com/goforj/queue/driver/redisqueue v0.5.1
-	github.com/goforj/queue/driver/sqlitequeue v0.5.1
-	github.com/goforj/queue/driver/sqsqueue v0.5.1
-	github.com/goforj/queue/driver/temporalqueue v0.5.1
 	github.com/hibiken/asynq v0.26.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.45.0
+	goforj.dev/queue v0.6.0
+	goforj.dev/queue/driver/mysqlqueue v0.6.0
+	goforj.dev/queue/driver/natsqueue v0.6.0
+	goforj.dev/queue/driver/postgresqueue v0.6.0
+	goforj.dev/queue/driver/rabbitmqqueue v0.6.0
+	goforj.dev/queue/driver/redisqueue v0.6.0
+	goforj.dev/queue/driver/sqlitequeue v0.6.0
+	goforj.dev/queue/driver/sqsqueue v0.6.0
+	goforj.dev/queue/driver/temporalqueue v0.6.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.63.0
@@ -81,7 +81,6 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.1 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
@@ -131,8 +130,9 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	goforj.dev/queue/driver/sqlqueuecore v0.6.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

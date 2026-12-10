@@ -1,6 +1,6 @@
 # Temporal driver for Queue jobs
 
-Import the optional `github.com/goforj/queue/driver/temporalqueue` module. The root Queue module does not depend on the Temporal SDK. The Temporal driver uses SDK 1.45.0 and follows the repository's Go 1.27 minimum.
+Import the optional `goforj.dev/queue/driver/temporalqueue` module. The root Queue module does not depend on the Temporal SDK. The Temporal driver uses SDK 1.45.0 and follows the repository's Go 1.27 minimum.
 
 The Temporal driver transports ordinary Queue jobs through Temporal-managed executions. Queue owns job registration, dispatch, retry options, and handler execution. Each accepted Queue job has an internal Temporal workflow execution and activity history. Those workflow names and inputs belong to the driver's transport protocol.
 
@@ -16,9 +16,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/temporalqueue"
-	"github.com/goforj/queue/queueconfig"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/temporalqueue"
+	"goforj.dev/queue/queueconfig"
 	"go.temporal.io/sdk/client"
 )
 

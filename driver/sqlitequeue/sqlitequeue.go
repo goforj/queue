@@ -4,9 +4,9 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/sqlqueuecore"
-	"github.com/goforj/queue/queueconfig"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/sqlqueuecore"
+	"goforj.dev/queue/queueconfig"
 	_ "modernc.org/sqlite"
 )
 

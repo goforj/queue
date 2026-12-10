@@ -3,7 +3,7 @@ package queuecore
 import (
 	"context"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 var (
