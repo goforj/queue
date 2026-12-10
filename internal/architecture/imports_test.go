@@ -18,6 +18,7 @@ func TestJobDependencyDirection(t *testing.T) {
 		"goforj.dev/queue":                      {},
 		"goforj.dev/queue/queuecore":            {},
 		"github.com/goforj/workflow":            {},
+		"goforj.dev/workflow":                   {},
 		"goforj.dev/queue/internal/workflow":    {},
 		"goforj.dev/queue/internal/runtimehook": {},
 	})
