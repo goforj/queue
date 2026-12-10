@@ -3,10 +3,10 @@ module goforj.dev/queue/driver/redisqueue
 go 1.27.0
 
 require (
-	goforj.dev/queue v0.6.0
 	github.com/google/uuid v1.6.0
 	github.com/hibiken/asynq v0.26.0
 	github.com/redis/go-redis/v9 v9.24.0
+	goforj.dev/queue v0.6.0
 )
 
 require (

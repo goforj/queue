@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	backend "github.com/hibiken/asynq"
 	"goforj.dev/queue/busruntime"
 	"goforj.dev/queue/queueconfig"
-	backend "github.com/hibiken/asynq"
 )
 
 type serverLoggerStub struct{}

@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"testing"
 
-	"goforj.dev/queue"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/history/v1"
 	"go.temporal.io/api/serviceerror"
@@ -14,6 +13,7 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+	"goforj.dev/queue"
 	"google.golang.org/grpc"
 )
 

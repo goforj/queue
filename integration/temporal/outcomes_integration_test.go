@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
 	"goforj.dev/queue"
 	"goforj.dev/queue/busruntime"
 	"goforj.dev/queue/driver/temporalqueue"
 	"goforj.dev/queue/queueconfig"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/temporal"
 )
 
 // TestTemporalDriverTranslatesOutcomesBeforeObservers exercises handler, middleware, panic and missing-registration paths.

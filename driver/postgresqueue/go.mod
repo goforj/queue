@@ -3,9 +3,9 @@ module goforj.dev/queue/driver/postgresqueue
 go 1.27.0
 
 require (
+	github.com/jackc/pgx/v5 v5.13.0
 	goforj.dev/queue v0.6.0
 	goforj.dev/queue/driver/sqlqueuecore v0.6.0
-	github.com/jackc/pgx/v5 v5.13.0
 )
 
 require (

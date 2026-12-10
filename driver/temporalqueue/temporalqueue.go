@@ -7,14 +7,14 @@ import (
 	"sync"
 	"time"
 
-	"goforj.dev/queue"
-	"goforj.dev/queue/internal/driverbridge"
-	"goforj.dev/queue/internal/runtimehook"
-	"goforj.dev/queue/queueconfig"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/driverbridge"
+	"goforj.dev/queue/internal/runtimehook"
+	"goforj.dev/queue/queueconfig"
 )
 
 // Config configures durable ordinary job transport with combined or split worker roles.

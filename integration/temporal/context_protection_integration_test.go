@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue"
-	"goforj.dev/queue/driver/temporalqueue"
-	"goforj.dev/queue/queueconfig"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/taskqueue/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/temporalqueue"
+	"goforj.dev/queue/queueconfig"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 )

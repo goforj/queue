@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue/busruntime"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue/busruntime"
 )
 
 // TestPortableWorkflowRejectsDirectStartPolicy prevents retry/cron and identity bypasses before user entry.

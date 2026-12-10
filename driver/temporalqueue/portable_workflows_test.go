@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
-	"goforj.dev/queue/busruntime"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/workflow"
+	"goforj.dev/queue/busruntime"
 	"time"
 )
 

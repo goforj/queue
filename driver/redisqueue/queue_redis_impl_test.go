@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue"
-	"goforj.dev/queue/internal/driverbridge"
 	backend "github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/driverbridge"
 )
 
 type redisInspectorStub struct {

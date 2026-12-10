@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+	"goforj.dev/queue"
 )
 
 // testConfig uses a lazy client so policy tests cannot accidentally require a server.

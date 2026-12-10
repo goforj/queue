@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"goforj.dev/queue"
 	"goforj.dev/queue/internal/uniqueness"
 	"goforj.dev/queue/queuecore"
-	"github.com/nats-io/nats.go"
 )
 
 const natsRoundTripTimeout = 5 * time.Second

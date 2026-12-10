@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue"
 	"github.com/nats-io/nats.go"
+	"goforj.dev/queue"
 )
 
 // TestNATSDirectDeliveryMetadataRoundTrip verifies producer framing, worker

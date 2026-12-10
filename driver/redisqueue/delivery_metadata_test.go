@@ -5,9 +5,9 @@ import (
 	"context"
 	"testing"
 
+	backend "github.com/hibiken/asynq"
 	"goforj.dev/queue"
 	"goforj.dev/queue/internal/driverbridge"
-	backend "github.com/hibiken/asynq"
 )
 
 // TestRedisQueueDispatchCarriesDriverMetadataWithoutRetry pins the additive Asynq header wire independently of retry policy.

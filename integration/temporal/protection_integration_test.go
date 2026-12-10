@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/client"
 	"goforj.dev/queue"
 	"goforj.dev/queue/driver/temporalqueue"
 	"goforj.dev/queue/queueconfig"
-	"go.temporal.io/api/enums/v1"
-	"go.temporal.io/sdk/client"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"go.temporal.io/api/common/v1"

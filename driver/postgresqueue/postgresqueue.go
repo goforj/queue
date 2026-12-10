@@ -8,10 +8,10 @@ import (
 	"database/sql"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"goforj.dev/queue"
 	"goforj.dev/queue/driver/sqlqueuecore"
 	"goforj.dev/queue/queueconfig"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // Config configures the PostgreSQL queue driver.

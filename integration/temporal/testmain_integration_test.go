@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue/integration/testenv"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"goforj.dev/queue/integration/testenv"
 )
 
 var temporalAddress string

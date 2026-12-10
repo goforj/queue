@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"goforj.dev/queue"
-	"goforj.dev/queue/queuecore"
 	"github.com/google/uuid"
 	backend "github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
+	"goforj.dev/queue"
+	"goforj.dev/queue/queuecore"
 )
 
 type redisEnqueueClient interface {

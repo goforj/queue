@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"testing"
 
+	backend "github.com/hibiken/asynq"
 	"goforj.dev/queue"
 	"goforj.dev/queue/busruntime"
-	backend "github.com/hibiken/asynq"
 )
 
 type serverStub struct {

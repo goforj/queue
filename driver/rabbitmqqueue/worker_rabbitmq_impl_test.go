@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	amqp "github.com/rabbitmq/amqp091-go"
 	"goforj.dev/queue"
 	"goforj.dev/queue/busruntime"
 	"goforj.dev/queue/queuecore"
-	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type ackRecorder struct {

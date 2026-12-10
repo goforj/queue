@@ -3,10 +3,10 @@ module goforj.dev/queue/driver/temporalqueue
 go 1.27.0
 
 require (
-	goforj.dev/queue v0.6.0
 	github.com/nexus-rpc/sdk-go v0.6.0
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.45.0
+	goforj.dev/queue v0.6.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )

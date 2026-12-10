@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"goforj.dev/queue"
-	"goforj.dev/queue/busruntime"
-	"goforj.dev/queue/integration/testenv"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/integration/testenv"
 )
 
 var integrationRabbitMQ struct {

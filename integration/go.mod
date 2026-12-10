@@ -24,6 +24,12 @@ replace goforj.dev/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
+	github.com/hibiken/asynq v0.26.0
+	github.com/jackc/pgx/v5 v5.13.0
+	github.com/rabbitmq/amqp091-go v1.17.0
+	github.com/testcontainers/testcontainers-go v0.45.0
+	go.temporal.io/api v1.62.12
+	go.temporal.io/sdk v1.45.0
 	goforj.dev/queue v0.6.0
 	goforj.dev/queue/driver/mysqlqueue v0.6.0
 	goforj.dev/queue/driver/natsqueue v0.6.0
@@ -33,12 +39,6 @@ require (
 	goforj.dev/queue/driver/sqlitequeue v0.6.0
 	goforj.dev/queue/driver/sqsqueue v0.6.0
 	goforj.dev/queue/driver/temporalqueue v0.6.0
-	github.com/hibiken/asynq v0.26.0
-	github.com/jackc/pgx/v5 v5.13.0
-	github.com/rabbitmq/amqp091-go v1.17.0
-	github.com/testcontainers/testcontainers-go v0.45.0
-	go.temporal.io/api v1.62.12
-	go.temporal.io/sdk v1.45.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.63.0
@@ -81,7 +81,6 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	goforj.dev/queue/driver/sqlqueuecore v0.6.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
@@ -131,6 +130,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	goforj.dev/queue/driver/sqlqueuecore v0.6.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

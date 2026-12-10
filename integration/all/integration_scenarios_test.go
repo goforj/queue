@@ -19,13 +19,13 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	. "goforj.dev/queue"
-	"goforj.dev/queue/integration/testenv"
 	"github.com/hibiken/asynq"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	amqp "github.com/rabbitmq/amqp091-go"
 	testcontainers "github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	. "goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 	_ "modernc.org/sqlite"
 )
 
