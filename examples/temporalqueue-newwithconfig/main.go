@@ -7,10 +7,10 @@ package main
 
 import (
 	"context"
+	"go.temporal.io/sdk/client"
 	"goforj.dev/queue"
 	"goforj.dev/queue/driver/temporalqueue"
 	"goforj.dev/queue/queueconfig"
-	"go.temporal.io/sdk/client"
 	"time"
 )
 
