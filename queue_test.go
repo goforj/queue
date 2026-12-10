@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -63,6 +64,27 @@ func TestNew_SelectsByConfig(t *testing.T) {
 				t.Fatalf("expected %q driver, got %q", tc.driver, queueDriver(q))
 			}
 		})
+	}
+}
+
+// TestNewOptionalDriverImportPaths checks the install guidance callers get from the root package.
+func TestNewOptionalDriverImportPaths(t *testing.T) {
+	for _, tc := range []struct {
+		driver Driver
+		module string
+	}{
+		{DriverTemporal, "temporalqueue"},
+		{DriverRedis, "redisqueue"},
+		{DriverNATS, "natsqueue"},
+		{DriverSQS, "sqsqueue"},
+		{DriverRabbitMQ, "rabbitmqqueue"},
+		{DriverDatabase, "{mysqlqueue,postgresqueue,sqlitequeue}"},
+	} {
+		_, err := New(Config{Driver: tc.driver})
+		want := "goforj.dev/queue/driver/" + tc.module
+		if err == nil || !strings.HasSuffix(err.Error(), want) {
+			t.Errorf("New(%s) error = %v, want guidance ending in %s", tc.driver, err, want)
+		}
 	}
 }
 
