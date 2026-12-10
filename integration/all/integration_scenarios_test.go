@@ -19,8 +19,8 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	. "github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	. "goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 	"github.com/hibiken/asynq"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	amqp "github.com/rabbitmq/amqp091-go"

@@ -1,7 +1,7 @@
 package temporalqueue
 
 import (
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 	"math"
 	"testing"
 	"time"

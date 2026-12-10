@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/runtimehook"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 )

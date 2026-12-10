@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // TestSyncDispatchObservationOrder verifies acceptance precedes inline execution on success.

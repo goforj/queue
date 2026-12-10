@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue/internal/runtimehook"
 
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"

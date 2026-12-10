@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )

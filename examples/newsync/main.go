@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue"
+import "goforj.dev/queue"
 
 func main() {
 	// NewSync creates a Queue on the synchronous in-process backend.

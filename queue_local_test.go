@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 func TestLocalQueue_Driver(t *testing.T) {

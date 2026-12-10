@@ -1,19 +1,19 @@
-module github.com/goforj/queue
+module goforj.dev/queue
 
 go 1.27.0
 
-replace github.com/goforj/queue/driver/natsqueue => ./driver/natsqueue
+replace goforj.dev/queue/driver/natsqueue => ./driver/natsqueue
 
-replace github.com/goforj/queue/driver/sqlqueuecore => ./driver/sqlqueuecore
+replace goforj.dev/queue/driver/sqlqueuecore => ./driver/sqlqueuecore
 
-replace github.com/goforj/queue/driver/mysqlqueue => ./driver/mysqlqueue
+replace goforj.dev/queue/driver/mysqlqueue => ./driver/mysqlqueue
 
-replace github.com/goforj/queue/driver/postgresqueue => ./driver/postgresqueue
+replace goforj.dev/queue/driver/postgresqueue => ./driver/postgresqueue
 
-replace github.com/goforj/queue/driver/sqlitequeue => ./driver/sqlitequeue
+replace goforj.dev/queue/driver/sqlitequeue => ./driver/sqlitequeue
 
-replace github.com/goforj/queue/driver/rabbitmqqueue => ./driver/rabbitmqqueue
+replace goforj.dev/queue/driver/rabbitmqqueue => ./driver/rabbitmqqueue
 
-replace github.com/goforj/queue/driver/redisqueue => ./driver/redisqueue
+replace goforj.dev/queue/driver/redisqueue => ./driver/redisqueue
 
-replace github.com/goforj/queue/driver/sqsqueue => ./driver/sqsqueue
+replace goforj.dev/queue/driver/sqsqueue => ./driver/sqsqueue

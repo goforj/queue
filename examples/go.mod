@@ -1,38 +1,38 @@
-module github.com/goforj/queue/examples
+module goforj.dev/queue/examples
 
 go 1.27.0
 
-replace github.com/goforj/queue => ./..
+replace goforj.dev/queue => ./..
 
-replace github.com/goforj/queue/driver/redisqueue => ../driver/redisqueue
+replace goforj.dev/queue/driver/redisqueue => ../driver/redisqueue
 
-replace github.com/goforj/queue/driver/sqlqueuecore => ../driver/sqlqueuecore
+replace goforj.dev/queue/driver/sqlqueuecore => ../driver/sqlqueuecore
 
-replace github.com/goforj/queue/driver/mysqlqueue => ../driver/mysqlqueue
+replace goforj.dev/queue/driver/mysqlqueue => ../driver/mysqlqueue
 
-replace github.com/goforj/queue/driver/postgresqueue => ../driver/postgresqueue
+replace goforj.dev/queue/driver/postgresqueue => ../driver/postgresqueue
 
-replace github.com/goforj/queue/driver/sqlitequeue => ../driver/sqlitequeue
+replace goforj.dev/queue/driver/sqlitequeue => ../driver/sqlitequeue
 
-replace github.com/goforj/queue/driver/natsqueue => ../driver/natsqueue
+replace goforj.dev/queue/driver/natsqueue => ../driver/natsqueue
 
-replace github.com/goforj/queue/driver/sqsqueue => ../driver/sqsqueue
+replace goforj.dev/queue/driver/sqsqueue => ../driver/sqsqueue
 
-replace github.com/goforj/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
+replace goforj.dev/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 
-replace github.com/goforj/queue/driver/temporalqueue => ../driver/temporalqueue
+replace goforj.dev/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
-	github.com/goforj/queue v0.5.1
-	github.com/goforj/queue/driver/mysqlqueue v0.5.1
-	github.com/goforj/queue/driver/natsqueue v0.5.1
-	github.com/goforj/queue/driver/postgresqueue v0.5.1
-	github.com/goforj/queue/driver/rabbitmqqueue v0.5.1
-	github.com/goforj/queue/driver/redisqueue v0.5.1
-	github.com/goforj/queue/driver/sqlitequeue v0.5.1
-	github.com/goforj/queue/driver/sqlqueuecore v0.5.1
-	github.com/goforj/queue/driver/sqsqueue v0.5.1
-	github.com/goforj/queue/driver/temporalqueue v0.5.1
+	goforj.dev/queue v0.6.0
+	goforj.dev/queue/driver/mysqlqueue v0.6.0
+	goforj.dev/queue/driver/natsqueue v0.6.0
+	goforj.dev/queue/driver/postgresqueue v0.6.0
+	goforj.dev/queue/driver/rabbitmqqueue v0.6.0
+	goforj.dev/queue/driver/redisqueue v0.6.0
+	goforj.dev/queue/driver/sqlitequeue v0.6.0
+	goforj.dev/queue/driver/sqlqueuecore v0.6.0
+	goforj.dev/queue/driver/sqsqueue v0.6.0
+	goforj.dev/queue/driver/temporalqueue v0.6.0
 )
 
 require (

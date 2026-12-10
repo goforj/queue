@@ -1,6 +1,6 @@
 # Queue Library Design and Handoff
 
-This document is a comprehensive snapshot/handoff of the `github.com/goforj/queue` codebase as it exists now.
+This document is a comprehensive snapshot/handoff of the `goforj.dev/queue` codebase as it exists now.
 It is intended for:
 
 - humans onboarding to architecture and reliability expectations

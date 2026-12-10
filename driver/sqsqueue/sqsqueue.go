@@ -1,9 +1,9 @@
 package sqsqueue
 
 import (
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/driverbridge"
-	"github.com/goforj/queue/queueconfig"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/driverbridge"
+	"goforj.dev/queue/queueconfig"
 )
 
 // Config configures the SQS driver module constructor.

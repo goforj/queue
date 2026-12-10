@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/internal/job"
 )
 
 // TestNewMessageCopiesPayload verifies both constructor and accessor isolation across adapter boundaries.

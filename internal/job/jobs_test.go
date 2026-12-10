@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 type jobsTestMiddleware func(context.Context, Context, Next) error

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 type descriptorBackend struct {

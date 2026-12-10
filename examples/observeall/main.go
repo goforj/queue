@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 func main() {

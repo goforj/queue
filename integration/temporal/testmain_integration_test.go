@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/integration/testenv"
+	"goforj.dev/queue/integration/testenv"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 )

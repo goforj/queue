@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // TestReadmeManualSnippetsCompile prevents curated README examples from drifting beyond public API signatures.

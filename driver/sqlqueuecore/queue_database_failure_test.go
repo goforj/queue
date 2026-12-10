@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 )
 
 // TestDatabaseDispatchPropagatesUniqueTransactionFailures verifies a unique

@@ -1,9 +1,9 @@
-module github.com/goforj/queue/driver/temporalqueue
+module goforj.dev/queue/driver/temporalqueue
 
 go 1.27.0
 
 require (
-	github.com/goforj/queue v0.5.1
+	goforj.dev/queue v0.6.0
 	github.com/nexus-rpc/sdk-go v0.6.0
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.45.0
@@ -31,4 +31,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
 )
 
-replace github.com/goforj/queue => ../..
+replace goforj.dev/queue => ../..

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 

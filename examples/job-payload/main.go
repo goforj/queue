@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue"
+import "goforj.dev/queue"
 
 func main() {
 	// Payload sets job payload from common value types.

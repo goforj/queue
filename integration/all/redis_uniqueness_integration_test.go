@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	. "goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 // TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart verifies job uniqueness is shared by independent Redis producers and outlives their clients.

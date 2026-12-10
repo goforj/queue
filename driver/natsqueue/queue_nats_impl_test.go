@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	"github.com/nats-io/nats.go"
 )
 

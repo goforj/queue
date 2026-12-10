@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 func benchmarkDispatchLoop(b *testing.B, ctx context.Context, q QueueRuntime, job queue.Job) {

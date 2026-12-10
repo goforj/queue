@@ -3,7 +3,7 @@ package queuecore
 import (
 	"testing"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // TestUniqueKeyDelegatesCanonicalIdentity verifies the driver bridge keeps queue scope intact.

@@ -1,13 +1,13 @@
 # Legacy API migration
 
-The root `github.com/goforj/queue` package is the supported application API. This release removes the retired `bus` and `queuefake` compatibility packages and their duplicate public models.
+The root `goforj.dev/queue` package is the supported application API. This release removes the retired `bus` and `queuefake` compatibility packages and their duplicate public models.
 
 ## Package and configuration replacements
 
 | Removed surface | Replacement |
 | --- | --- |
-| `github.com/goforj/queue/bus` jobs, middleware, stores, and events | Root `queue` types and methods for jobs, middleware, and job events. See the [orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover) for stores and orchestration. |
-| `github.com/goforj/queue/queuefake.New()` | `queue.NewFake()` |
+| `goforj.dev/queue/bus` jobs, middleware, stores, and events | Root `queue` types and methods for jobs, middleware, and job events. See the [orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover) for stores and orchestration. |
+| `goforj.dev/queue/queuefake.New()` | `queue.NewFake()` |
 | `queue.Config.Observer` | Pass `queue.WithObserver(...)` to the constructor |
 | Root observer aliases | `queue.Observer`, `queue.ObserverFunc`, and `queue.Event` |
 | Redis `ServerLogger` | `DriverBaseConfig.Logger` |
@@ -53,7 +53,7 @@ Applications using that advanced seam must move to a supported root or driver-mo
 
 ## Temporal adapter boundary
 
-The removed `github.com/goforj/queue/bus/driver/temporal` package has no root-package replacement. It adapted a caller-supplied abstract engine; it was not a queue backend.
+The removed `goforj.dev/queue/bus/driver/temporal` package has no root-package replacement. It adapted a caller-supplied abstract engine; it was not a queue backend.
 
 Applications that used that adapter must integrate their workflow engine in application code. Use Queue to dispatch the individual jobs that the application-owned engine assigns to workers. For active Queue v0.4.1 chains, batches, and continuations, follow the [orchestration cutover](direct-delivery-migration.md#queue-v041-orchestration-cutover).
 

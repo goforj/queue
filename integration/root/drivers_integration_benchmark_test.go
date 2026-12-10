@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	"goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 func BenchmarkDriverDispatch_Integration(b *testing.B) {

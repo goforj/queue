@@ -5,7 +5,7 @@
 
 package main
 
-import "github.com/goforj/queue/driver/redisqueue"
+import "goforj.dev/queue/driver/redisqueue"
 
 func main() {
 	q, err := redisqueue.New("127.0.0.1:6379")

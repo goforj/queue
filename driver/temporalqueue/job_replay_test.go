@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/history/v1"

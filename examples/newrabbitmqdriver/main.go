@@ -6,7 +6,7 @@
 package main
 
 import (
-	"github.com/goforj/queue/driver/rabbitmqqueue"
+	"goforj.dev/queue/driver/rabbitmqqueue"
 )
 
 func main() {

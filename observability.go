@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/observation"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/observation"
 )
 
 const eventSchemaVersion = observation.EventSchemaVersion

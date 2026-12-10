@@ -4,7 +4,7 @@ codecov:
 # Go text profiles use repository module import paths. This deterministic fix
 # maps every root, driver, and integration module record to its checked-in path.
 fixes:
-  - "github.com/goforj/queue/::"
+  - "goforj.dev/queue/::"
 
 coverage:
   status:

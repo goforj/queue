@@ -6,8 +6,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/integration/testenv"
+	"goforj.dev/queue"
+	"goforj.dev/queue/integration/testenv"
 
 	"strings"
 	"sync/atomic"

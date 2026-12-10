@@ -1,6 +1,6 @@
 package queue
 
-import "github.com/goforj/queue/internal/job"
+import "goforj.dev/queue/internal/job"
 
 // logicalJob is the root-facing view of identity and correlation resolved from one physical delivery.
 type logicalJob struct {

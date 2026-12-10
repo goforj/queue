@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/internal/job"
+	"goforj.dev/queue/internal/job"
 )
 
 // TestInternalJobKindsMapToPublicCatalog prevents the private engine from

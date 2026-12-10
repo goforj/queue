@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 type externalBackendStub struct {

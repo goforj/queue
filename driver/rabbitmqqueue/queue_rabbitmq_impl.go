@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/uniqueness"
-	"github.com/goforj/queue/queuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/uniqueness"
+	"goforj.dev/queue/queuecore"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 

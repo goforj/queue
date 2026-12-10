@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/goforj/queue"
-	"github.com/goforj/queue/driver/mysqlqueue"
-	"github.com/goforj/queue/driver/natsqueue"
-	"github.com/goforj/queue/driver/postgresqueue"
-	"github.com/goforj/queue/driver/rabbitmqqueue"
-	"github.com/goforj/queue/driver/redisqueue"
-	"github.com/goforj/queue/driver/sqlitequeue"
-	"github.com/goforj/queue/driver/sqsqueue"
-	"github.com/goforj/queue/integration/testenv"
+	. "goforj.dev/queue"
+	"goforj.dev/queue/driver/mysqlqueue"
+	"goforj.dev/queue/driver/natsqueue"
+	"goforj.dev/queue/driver/postgresqueue"
+	"goforj.dev/queue/driver/rabbitmqqueue"
+	"goforj.dev/queue/driver/redisqueue"
+	"goforj.dev/queue/driver/sqlitequeue"
+	"goforj.dev/queue/driver/sqsqueue"
+	"goforj.dev/queue/integration/testenv"
 )
 
 type handlerContextRecorder struct {

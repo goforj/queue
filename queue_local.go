@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/uniqueness"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/uniqueness"
 )
 
 // localQueue is an in-memory queue implementation supporting sync and workerpool drivers.

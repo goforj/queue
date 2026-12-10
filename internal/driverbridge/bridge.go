@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/observation"
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/observation"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 type queueBackend interface {

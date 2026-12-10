@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/internal/contextpropagation"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/internal/contextpropagation"
 )
 
 // JobConfig supplies execution policy for ordinary job handlers.

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 	backend "github.com/hibiken/asynq"
 )
 

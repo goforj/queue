@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 type producerTraceKey struct{}

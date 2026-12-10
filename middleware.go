@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 // Next invokes the remaining queue middleware and logical job handler.

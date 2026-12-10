@@ -3,8 +3,8 @@ package testbridge
 import (
 	"fmt"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/runtimehook"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/runtimehook"
 )
 
 // RuntimeFromQueue extracts the internal low-level runtime from a high-level

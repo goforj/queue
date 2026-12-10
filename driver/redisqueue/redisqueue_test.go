@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
-	"github.com/goforj/queue/queueconfig"
+	"goforj.dev/queue/busruntime"
+	"goforj.dev/queue/queueconfig"
 	backend "github.com/hibiken/asynq"
 )
 

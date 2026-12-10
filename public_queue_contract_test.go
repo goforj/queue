@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 )
 
 // TestPublicQueueContractNilRegistrationIsNoop verifies nil handlers neither create a delivery target nor replace an established handler.

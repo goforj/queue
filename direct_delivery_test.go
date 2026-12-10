@@ -5,7 +5,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 // TestQueueDirectDeliveryUsesApplicationTypeAndPayload pins the canonical

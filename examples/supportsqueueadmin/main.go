@@ -7,8 +7,8 @@ package main
 
 import (
 	"fmt"
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/driver/redisqueue"
+	"goforj.dev/queue"
+	"goforj.dev/queue/driver/redisqueue"
 )
 
 func main() {

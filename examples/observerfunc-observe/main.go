@@ -7,7 +7,7 @@ package main
 
 import (
 	"context"
-	"github.com/goforj/queue"
+	"goforj.dev/queue"
 	"log/slog"
 	"os"
 )

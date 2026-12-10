@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/driverbridge"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/driverbridge"
 	backend "github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 )

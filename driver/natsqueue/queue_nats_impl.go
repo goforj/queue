@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/uniqueness"
-	"github.com/goforj/queue/queuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/uniqueness"
+	"goforj.dev/queue/queuecore"
 	"github.com/nats-io/nats.go"
 )
 

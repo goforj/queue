@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 // DispatchRecord captures one dispatch observed by FakeQueue.

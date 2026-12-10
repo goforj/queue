@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue/busruntime"
 )
 
 // Job is a pure queue payload value plus enqueue metadata.

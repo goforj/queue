@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/queuecore"
+	"goforj.dev/queue"
+	"goforj.dev/queue/queuecore"
 	"github.com/google/uuid"
 	backend "github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"

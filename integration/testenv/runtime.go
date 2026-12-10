@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/busruntime"
+	"goforj.dev/queue"
+	"goforj.dev/queue/busruntime"
 )
 
 type Runtime interface {

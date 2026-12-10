@@ -5,8 +5,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/goforj/queue"
-	"github.com/goforj/queue/internal/driverbridge"
+	"goforj.dev/queue"
+	"goforj.dev/queue/internal/driverbridge"
 	backend "github.com/hibiken/asynq"
 )
 
