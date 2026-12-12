@@ -17,6 +17,7 @@ import (
 	"goforj.dev/queue"
 )
 
+// main logs queue events for successful, retried, and rejected jobs.
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	var flakyAttempts atomic.Int32
@@ -43,7 +44,8 @@ func main() {
 		queue.WithObserver(observer),
 	)
 	if err != nil {
-		panic(err)
+		logger.Error("create queue", "err", err)
+		os.Exit(1)
 	}
 
 	q.Register("emails:send", func(ctx context.Context, m queue.Message) error {
@@ -66,7 +68,10 @@ func main() {
 		return errors.New("terminal failure")
 	})
 
-	_ = q.StartWorkers(ctx)
+	if err := q.StartWorkers(ctx); err != nil {
+		logger.Error("start workers", "err", err)
+		os.Exit(1)
+	}
 	defer q.Shutdown(ctx)
 
 	_, _ = q.Dispatch(ctx,
