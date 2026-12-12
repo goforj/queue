@@ -433,3 +433,23 @@ var ErrBackoffUnsupported = errors.New("backoff option is not supported by this 
 
 // ErrQueuePaused indicates enqueue was rejected because queue is paused.
 var ErrQueuePaused = errors.New("queue is paused")
+
+// cloneJob isolates the mutable payload and option pointers exposed by
+// driver helpers so one delivery cannot change a definition or fake record.
+func cloneJob(job Job) Job {
+	job.payload = cloneJobPayload(job.payload)
+	job.options.logicalPayload = cloneJobPayload(job.options.logicalPayload)
+	if job.options.timeout != nil {
+		value := *job.options.timeout
+		job.options.timeout = &value
+	}
+	if job.options.maxRetry != nil {
+		value := *job.options.maxRetry
+		job.options.maxRetry = &value
+	}
+	if job.options.backoff != nil {
+		value := *job.options.backoff
+		job.options.backoff = &value
+	}
+	return job
+}

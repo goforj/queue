@@ -575,7 +575,7 @@ func (d *localQueue) validateEnqueue(job Job, queueName string) error {
 		return ErrQueuePaused
 	}
 	if _, ok := d.lookup(job.Type); !ok {
-		return fmt.Errorf("no handler registered for job type %q", job.Type)
+		return fmt.Errorf("no handler registered for job type %q (register the handler and call StartWorkers before dispatch)", job.Type)
 	}
 	return nil
 }

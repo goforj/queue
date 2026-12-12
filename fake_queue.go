@@ -103,7 +103,7 @@ func (f *FakeQueue) Dispatch(ctx context.Context, job any) error {
 	}
 	f.state.mu.Lock()
 	f.state.records = append(f.state.records, DispatchRecord{
-		Job:   cloneFakeJob(dispatchJob),
+		Job:   cloneJob(dispatchJob),
 		Queue: queueName,
 	})
 	f.state.mu.Unlock()
@@ -245,7 +245,7 @@ func (f *FakeQueue) Records() []DispatchRecord {
 	out := make([]DispatchRecord, len(f.state.records))
 	for i, record := range f.state.records {
 		out[i] = DispatchRecord{
-			Job:   cloneFakeJob(record.Job),
+			Job:   cloneJob(record.Job),
 			Queue: record.Queue,
 		}
 	}
@@ -357,24 +357,4 @@ func (f *FakeQueue) AssertNotDispatched(t testing.TB, jobType string) {
 			t.Fatalf("expected job type %q not to be dispatched", jobType)
 		}
 	}
-}
-
-// cloneFakeJob isolates the mutable payload and option pointers exposed by
-// driver helpers so inspection cannot rewrite previously accepted evidence.
-func cloneFakeJob(job Job) Job {
-	job.payload = cloneJobPayload(job.payload)
-	job.options.logicalPayload = cloneJobPayload(job.options.logicalPayload)
-	if job.options.timeout != nil {
-		value := *job.options.timeout
-		job.options.timeout = &value
-	}
-	if job.options.maxRetry != nil {
-		value := *job.options.maxRetry
-		job.options.maxRetry = &value
-	}
-	if job.options.backoff != nil {
-		value := *job.options.backoff
-		job.options.backoff = &value
-	}
-	return job
 }
