@@ -45,7 +45,7 @@ func main() {
 	)
 	if err != nil {
 		logger.Error("create queue", "err", err)
-		return
+		os.Exit(1)
 	}
 
 	q.Register("emails:send", func(ctx context.Context, m queue.Message) error {
@@ -68,7 +68,10 @@ func main() {
 		return errors.New("terminal failure")
 	})
 
-	_ = q.StartWorkers(ctx)
+	if err := q.StartWorkers(ctx); err != nil {
+		logger.Error("start workers", "err", err)
+		os.Exit(1)
+	}
 	defer q.Shutdown(ctx)
 
 	_, _ = q.Dispatch(ctx,
