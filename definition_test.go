@@ -34,8 +34,8 @@ func TestDefinitionDelivery(t *testing.T) {
 			if err := q.StartWorkers(ctx); err != nil {
 				t.Fatal(err)
 			}
-			var producer queue.Enqueuer = q
-			if err := producer.Enqueue(ctx, queue.NewJob("billing:send").Payload([]byte(`{"id":1}`))); err != nil {
+			var producer queue.Dispatcher = q
+			if _, err := producer.Dispatch(ctx, queue.NewJob("billing:send").Payload([]byte(`{"id":1}`))); err != nil {
 				t.Fatal(err)
 			}
 			job := send.New(invoice{2})
@@ -72,8 +72,8 @@ func TestDefinitionOptions(t *testing.T) {
 		t.Fatal("definition or job overrides leaked across copies")
 	}
 	fake := queue.NewFake()
-	var producer queue.Enqueuer = fake
-	if err := producer.Enqueue(t.Context(), job); err != nil {
+	var producer queue.Dispatcher = fake.Dispatcher()
+	if _, err := producer.Dispatch(t.Context(), job); err != nil {
 		t.Fatal(err)
 	}
 	fake.AssertDispatchedOn(t, "billing", send.Name())
@@ -85,7 +85,7 @@ func TestDefinitionOptions(t *testing.T) {
 		base.UniqueFor(-1).New(""),
 		queue.Define[chan int]("bad").New(make(chan int)),
 	} {
-		if err := producer.Enqueue(t.Context(), invalid); err == nil {
+		if _, err := producer.Dispatch(t.Context(), invalid); err == nil {
 			t.Fatalf("accepted invalid job %+v", invalid)
 		}
 	}
@@ -134,7 +134,7 @@ func TestSyncBeforeStart(t *testing.T) {
 		t.Fatal("handler ran before activation")
 		return nil
 	})
-	err = q.Enqueue(t.Context(), send.New("hello"))
+	_, err = q.Dispatch(t.Context(), send.New("hello"))
 	if err == nil || !strings.Contains(err.Error(), "StartWorkers") {
 		t.Fatalf("missing activation hint: %v", err)
 	}
@@ -146,14 +146,14 @@ func TestDefinitionEnqueue(t *testing.T) {
 	send := queue.Define[string]("send").OnQueue("billing")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := send.Enqueue(ctx, fake, "ignored"); !errors.Is(err, context.Canceled) {
+	if err := send.Enqueue(ctx, fake.Dispatcher(), "ignored"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled enqueue: %v", err)
 	}
 	var unsupported *json.UnsupportedTypeError
-	if err := queue.Define[chan int]("bad").Enqueue(t.Context(), fake, make(chan int)); !errors.As(err, &unsupported) {
+	if err := queue.Define[chan int]("bad").Enqueue(t.Context(), fake.Dispatcher(), make(chan int)); !errors.As(err, &unsupported) {
 		t.Fatalf("invalid payload: %v", err)
 	}
-	if err := send.Enqueue(t.Context(), fake, "receipt"); err != nil {
+	if err := send.Enqueue(t.Context(), fake.Dispatcher(), "receipt"); err != nil {
 		t.Fatal(err)
 	}
 	fake.AssertCount(t, 1)
@@ -168,15 +168,15 @@ func TestDefinitionAsDependency(t *testing.T) {
 	fake := queue.NewFake()
 	send := queue.Define[string]("send").OnQueue("billing")
 	produce := func(job queue.Definition[string]) error {
-		return job.Enqueue(t.Context(), fake, "first")
+		return job.Enqueue(t.Context(), fake.Dispatcher(), "first")
 	}
 	if err := produce(send); err != nil {
 		t.Fatal(err)
 	}
 	enqueue := send.Enqueue
-	var deliver func(context.Context, string) error = send.Sender(fake)
+	var deliver func(context.Context, string) error = send.Sender(fake.Dispatcher())
 	send = send.OnQueue("other")
-	if err := enqueue(t.Context(), fake, "second"); err != nil {
+	if err := enqueue(t.Context(), fake.Dispatcher(), "second"); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -198,10 +198,10 @@ func TestDefinitionAsDependency(t *testing.T) {
 // recordingProducer represents an adapter that trusts the typed producer to validate its input.
 type recordingProducer struct{ calls int }
 
-// Enqueue counts submissions without consulting driver internals.
-func (p *recordingProducer) Enqueue(context.Context, queue.Job) error {
+// Dispatch counts submissions without consulting driver internals.
+func (p *recordingProducer) Dispatch(context.Context, queue.Job) (queue.DispatchResult, error) {
 	p.calls++
-	return nil
+	return queue.DispatchResult{}, nil
 }
 
 // TestDefinitionRejectsInvalidSubmissions prevents empty messages from reaching custom producers.

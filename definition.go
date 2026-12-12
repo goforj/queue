@@ -7,23 +7,22 @@ import (
 	"time"
 )
 
-// Enqueuer lets producers accept a queue or a recording fake when they only need an error.
+// Dispatcher submits a job through the caller's queue or routing manager.
 // @group Queue
-type Enqueuer interface {
-	Enqueue(context.Context, Job) error
+type Dispatcher interface {
+	Dispatch(context.Context, Job) (DispatchResult, error)
 }
 
-// Enqueue submits a job. Use Dispatch when the caller needs the dispatch ID.
-// @group Queue
-func (r *Queue) Enqueue(ctx context.Context, job Job) error {
-	_, err := r.Dispatch(ctx, job)
-	return err
-}
-
-// Enqueue records a job using the same producer interface as Queue.
+// Dispatcher exposes the recording fake through the same contract as Queue.
 // @group Testing
-func (f *FakeQueue) Enqueue(ctx context.Context, job Job) error {
-	return f.Dispatch(ctx, job)
+func (f *FakeQueue) Dispatcher() Dispatcher { return fakeDispatcher{f} }
+
+// fakeDispatcher preserves the existing single-error FakeQueue.Dispatch API.
+type fakeDispatcher struct{ fake *FakeQueue }
+
+// Dispatch records a job without assigning a runtime dispatch ID.
+func (d fakeDispatcher) Dispatch(ctx context.Context, job Job) (DispatchResult, error) {
+	return DispatchResult{}, d.fake.Dispatch(ctx, job)
 }
 
 // Registrar binds handlers to job names on a queue or a group of queues.
@@ -71,19 +70,24 @@ func (d Definition[T]) Register(r Registrar, handler func(context.Context, T) er
 // Enqueue submits a typed payload with this definition's delivery defaults.
 // Use New when a single delivery needs different options or a dispatch ID.
 // @group Job
-func (d Definition[T]) Enqueue(ctx context.Context, q Enqueuer, payload T) error {
+func (d Definition[T]) Enqueue(ctx context.Context, q Dispatcher, payload T) error {
 	job := d.New(payload)
 	// Custom producers cannot inspect the private build error.
 	if err := job.validate(); err != nil {
 		return err
 	}
-	return q.Enqueue(ctx, job)
+	_, err := q.Dispatch(ctx, job)
+	return err
 }
+
+// Sender submits one typed payload with the caller's context.
+// @group Job
+type Sender[T any] func(context.Context, T) error
 
 // Sender binds the destination once so consumers only need a typed function.
 // The caller supplies a fresh context for each delivery.
 // @group Job
-func (d Definition[T]) Sender(q Enqueuer) func(context.Context, T) error {
+func (d Definition[T]) Sender(q Dispatcher) Sender[T] {
 	return func(ctx context.Context, payload T) error {
 		return d.Enqueue(ctx, q, payload)
 	}
