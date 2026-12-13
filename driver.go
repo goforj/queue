@@ -5,7 +5,6 @@ package queue
 //
 // Example: driver values
 //
-//	fmt.Println(queue.DriverNull, queue.DriverSync, queue.DriverWorkerpool, queue.DriverDatabase, queue.DriverRedis, queue.DriverNATS, queue.DriverSQS, queue.DriverRabbitMQ)
 type Driver string
 
 const (
@@ -17,7 +16,7 @@ const (
 	DriverWorkerpool Driver = "workerpool"
 	// DriverDatabase selects the SQL-backed queue backend.
 	DriverDatabase Driver = "database"
-	// DriverRedis selects the Redis (asynq) backend.
+	// DriverRedis selects the native standalone Redis backend.
 	DriverRedis Driver = "redis"
 	// DriverNATS selects the NATS backend.
 	DriverNATS Driver = "nats"

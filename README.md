@@ -171,11 +171,13 @@ Each driver is thoroughly tested against the shared test suite using [testcontai
 | <img src="https://img.shields.io/badge/mysql-%234479A1?logo=mysql&logoColor=white" alt="MySQL"> | SQL durable queue | MySQL driver module (`driver/mysqlqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
 | <img src="https://img.shields.io/badge/postgres-%23336791?logo=postgresql&logoColor=white" alt="Postgres"> | SQL durable queue | Postgres driver module (`driver/postgresqueue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
 | <img src="https://img.shields.io/badge/sqlite-%23003B57?logo=sqlite&logoColor=white" alt="SQLite"> | SQL durable queue | SQLite driver module (`driver/sqlitequeue`) built on shared SQL queue core. | ✓ | ✓ | ✓ | Backend | ✓ | ✓ | ✓ | ✓ |
-| <img src="https://img.shields.io/badge/redis-%23DC382D?logo=redis&logoColor=white" alt="Redis"> | Redis/Asynq | Production Redis backend (Asynq semantics). | ✓ | ✓ | ✓ | Backend | - | ✓ | ✓ | ✓ |
+| <img src="https://img.shields.io/badge/redis-%23DC382D?logo=redis&logoColor=white" alt="Redis"> | Redis | Standalone Redis with Redigo. | ✓ | ✓ | ✓ | Backend | - | ✓ | ✓ | ✓ |
 | <img src="https://img.shields.io/badge/nats-%23007ACC?style=flat" alt="NATS"> | Ephemeral broker | Core NATS subject routing; every plain subscription can receive a broadcast copy. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
 | <img src="https://img.shields.io/badge/sqs-%23FF9900?style=flat" alt="SQS"> | Broker target | AWS SQS transport with endpoint overrides for localstack/testing. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
 | <img src="https://img.shields.io/badge/rabbitmq-%23FF6600?logo=rabbitmq&logoColor=white" alt="RabbitMQ"> | Broker target | RabbitMQ transport and worker consumption. | - | ✓ | ✓ | Instance | ✓ | ✓ | - | - |
 | <img src="https://img.shields.io/badge/temporal-%23000000?logo=temporal&logoColor=white" alt="Temporal"> | Workflow service | Optional `driver/temporalqueue`; runs Queue jobs through Temporal-managed executions. [Configuration](docs/temporal.md). | ✓ | ✓ | ✓ | Unsupported | ✓ | ✓ | - | - |
+
+> **Upgrading Redis users**  The `redisqueue` import now uses a different Redis key format. Drain existing jobs with your previous worker binary before upgrading. See the [Redis migration guide](driver/redisqueue/README.md#switch-and-roll-back).
 
 > SQL-backed queues (`sqlite`, `mysql`, `postgres`) are durable and convenient, but they trade throughput for operational simplicity. They default to `1` worker, and increasing concurrency may require DB tuning (indexes, connection pool, lock contention). Prefer broker-backed drivers for higher-throughput workloads.
 >
@@ -211,7 +213,7 @@ func main() {
 	mysqlqueue.New("user:pass@tcp(127.0.0.1:3306)/app") // SQL durable queue (MySQL)
 	postgresqueue.New("postgres://user:pass@127.0.0.1:5432/app?sslmode=disable") // SQL durable queue (Postgres)
 
-	redisqueue.New("127.0.0.1:6379") // Redis/Asynq
+	redisqueue.New("127.0.0.1:6379") // Standalone Redis
 	natsqueue.New("nats://127.0.0.1:4222") // NATS
 	sqsqueue.New("us-east-1") // SQS
 	rabbitmqqueue.New("amqp://guest:guest@127.0.0.1:5672/") // RabbitMQ
@@ -1943,40 +1945,29 @@ if err != nil {
 
 #### <a id="redisqueue-new"></a>redisqueue.New
 
-New creates a high-level Queue using the Redis backend.
+New connects Queue to a standalone Redis endpoint with default settings.
 
 ```go
-q, err := redisqueue.New(
-	"127.0.0.1:6379",
-	queue.WithWorkers(4), // optional; default: runtime.NumCPU() (min 1)
-)
+q, err := redisqueue.New("127.0.0.1:6379", queue.WithWorkers(8))
 if err != nil {
-	return
+    return
 }
+defer q.Shutdown(context.Background())
 ```
 
 #### <a id="redisqueue-newwithconfig"></a>redisqueue.NewWithConfig
 
-NewWithConfig creates a high-level Queue using an explicit Redis driver config.
+NewWithConfig configures producers and workers using Queue's Redis dispatch contract.
 
 ```go
-q, err := redisqueue.NewWithConfig(
-	redisqueue.Config{
-		DriverBaseConfig: queueconfig.DriverBaseConfig{
-			DefaultQueue: "critical", // default if empty: "default"
-			Observer:     nil,        // default: nil
-		},
-		Addr: "127.0.0.1:6379", // required
-		Password: "",           // optional; default empty
-		DB: 0,                  // optional; default 0
-		Logger: nil,            // optional; default backend logger
-		ServerLogLevel: redisqueue.ServerLogLevelDefault, // optional
-	},
-	queue.WithWorkers(4), // optional; default: runtime.NumCPU() (min 1)
-)
+q, err := redisqueue.NewWithConfig(redisqueue.Config{
+    Addr: "127.0.0.1:6379",
+    Queues: map[string]int{"invoices": 3, "reports": 1},
+}, queue.WithWorkers(8))
 if err != nil {
-	return
+    return
 }
+defer q.Shutdown(context.Background())
 ```
 
 

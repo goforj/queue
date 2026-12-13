@@ -78,6 +78,18 @@ jobs:
       - name: Run all module unit tests and vet
         run: FULL=1 VET=1 ./scripts/test-all-modules.sh
 
+      - name: Start Redis for driver coverage
+        run: |
+          docker run -d --name queue-test -p 127.0.0.1::6379 redis:7.4
+          for attempt in {1..30}; do
+            if docker exec queue-test redis-cli ping | grep -q PONG; then
+              echo "REDIS_TEST_ADDR=$(docker port queue-test 6379/tcp)" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+
       - name: Run unit tests with coverage
         run: ./scripts/coverage-codecov.sh unit
 
@@ -178,6 +190,19 @@ jobs:
         working-directory: ${{ matrix.race_module }}
         run: go mod download
 
+      - name: Start Redis for worker tests
+        if: matrix.race_module == 'driver/redisqueue'
+        run: |
+          docker run -d --name queue-test -p 127.0.0.1::6379 redis:7.4
+          for attempt in {1..30}; do
+            if docker exec queue-test redis-cli ping | grep -q PONG; then
+              echo "REDIS_TEST_ADDR=$(docker port queue-test 6379/tcp)" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+
       - name: Run race tests
         working-directory: ${{ matrix.race_module }}
         run: go test -race ./... -count=1
@@ -232,6 +257,7 @@ jobs:
 
   coverage:
     permissions:
+      checks: read
       contents: read
       id-token: write
     needs: [unit, integration-all]
@@ -275,6 +301,8 @@ jobs:
 
       - name: Wait for the exact Codecov report
         env:
+          GH_TOKEN: ${{ github.token }}
+          CODECOV_PR_NUMBER: ${{ github.event.pull_request.number }}
           CODECOV_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CODECOV_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CODECOV_UPLOAD_NAME: complete-test-suite-${{ github.run_id }}-${{ github.run_attempt }}

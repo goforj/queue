@@ -146,7 +146,7 @@ for backend in "${integration_backends[@]}"; do
       evidence_function="worker"
       ;;
     redis)
-      evidence_file="driver/redisqueue/worker_redis_impl.go"
+      evidence_file="driver/redisqueue/worker.go"
       evidence_function="StartWorkers"
       ;;
     mysql)

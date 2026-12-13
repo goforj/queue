@@ -16,7 +16,7 @@ Direct delivery preserves the application's `Job.Type` and `Job.PayloadBytes()`.
 Drivers carry the record using their native transport boundary:
 
 - Sync and Workerpool retain it privately on the in-memory `Job` value.
-- Redis stores JSON in the `goforj-queue-driver-job-metadata` Asynq header.
+- Native Redis stores metadata in the job envelope.
 - NATS, SQS, and RabbitMQ add an optional `metadata` member to their existing transport message.
 - SQL stores JSON in the nullable `queue_jobs.metadata_json` column.
 
