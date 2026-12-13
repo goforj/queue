@@ -1,6 +1,6 @@
 # Redigo queue driver
 
-Use this optional driver to run GoForj Queue workers against standalone Redis. The existing `asynqqueue` driver continues to use Asynq. The drivers report `asynq` and `redis` respectively. Each reads its own keys. **Changing constructors leaves existing jobs with the old workers.**
+Use this optional driver to run GoForj Queue workers against standalone Redis. The existing `asynqqueue` driver continues to use Asynq. The native driver reports `redis` and the Asynq driver reports `asynq`. Each reads its own keys. **Upgrading the same import path does not move existing jobs.**
 
 ## Connect
 
@@ -20,7 +20,7 @@ q.Register("invoice.send", sendInvoice)
 if err := q.StartWorkers(ctx); err != nil {
     return err
 }
-err = q.Dispatch(ctx,
+_, err = q.Dispatch(ctx,
     queue.NewJob("invoice.send").OnQueue("invoices").Payload(invoice).Retry(3),
 )
 if err != nil {

@@ -238,3 +238,44 @@ func TestNamedSubscription(t *testing.T) {
 		t.Fatal("default queue affected")
 	}
 }
+
+// TestHistoryAfterResume verifies a pause blocks reservations and each reporting window includes the settlement.
+func TestHistoryAfterResume(t *testing.T) {
+	_, s := fixture(t)
+	ctx := t.Context()
+	if points, err := s.History(ctx, s.name, ""); err != nil || len(points) != 1 || points[0].Processed != 0 {
+		t.Fatalf("initial history = %v, %v", points, err)
+	}
+	if err := s.Pause(ctx, s.name); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Dispatch(ctx, queue.NewJob("test").OnQueue(s.name)); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := s.take(ctx); err != nil || c != nil {
+		t.Fatalf("paused claim = %v, %v", c, err)
+	}
+	if err := s.Resume(ctx, s.name); err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.take(ctx)
+	if err != nil || c == nil {
+		t.Fatalf("resumed claim = %v, %v", c, err)
+	}
+	if err := s.finish(c, "fail", 0, "failure"); err != nil {
+		t.Fatal(err)
+	}
+	for _, window := range []queue.QueueHistoryWindow{queue.QueueHistoryHour, queue.QueueHistoryDay, queue.QueueHistoryWeek} {
+		points, err := s.History(ctx, s.name, window)
+		if err != nil || len(points) != 1 || points[0].Processed != 1 || points[0].Failed != 1 {
+			t.Fatalf("%s history = %v, %v", window, points, err)
+		}
+	}
+	if _, err := s.History(ctx, " ", ""); err == nil {
+		t.Fatal("accepted blank queue")
+	}
+	_ = s.pool.Close()
+	if _, err := s.History(ctx, s.name, ""); err == nil {
+		t.Fatal("closed pool returned history")
+	}
+}
