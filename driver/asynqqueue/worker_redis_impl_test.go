@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"context"
@@ -146,7 +146,7 @@ func TestRedisWorker_ProcessEventsWithObserver(t *testing.T) {
 		t.Fatalf("unexpected second pair kinds: %s, %s", events[2].Kind, events[3].Kind)
 	}
 	for _, event := range events {
-		if event.Driver != queue.DriverRedis {
+		if event.Driver != queue.DriverAsynq {
 			t.Fatalf("expected redis driver, got %q", event.Driver)
 		}
 		if event.Queue == "" {
@@ -228,7 +228,7 @@ func TestObserveRedisAttemptStartEmitsRetryDelivery(t *testing.T) {
 		events = append(events, event)
 	})
 	observeRedisAttemptStart(context.Background(), observer, queue.Event{
-		Driver:   queue.DriverRedis,
+		Driver:   queue.DriverAsynq,
 		JobType:  "job:retry",
 		Attempt:  1,
 		MaxRetry: 3,

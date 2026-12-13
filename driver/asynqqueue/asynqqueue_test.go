@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"errors"

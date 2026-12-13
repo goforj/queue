@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"context"
@@ -98,7 +98,7 @@ func (w *redisWorker) processTask(ctx context.Context, job *backend.Task, handle
 
 	start := time.Now()
 	base := queue.Event{
-		Driver:     queue.DriverRedis,
+		Driver:     queue.DriverAsynq,
 		Queue:      queueName,
 		JobType:    metadata.JobType,
 		JobKey:     metadata.JobKey,

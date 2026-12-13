@@ -78,6 +78,18 @@ jobs:
       - name: Run all module unit tests and vet
         run: FULL=1 VET=1 ./scripts/test-all-modules.sh
 
+      - name: Start Redis for driver coverage
+        run: |
+          docker run -d --name queue-test -p 127.0.0.1::6379 redis:7.4
+          for attempt in {1..30}; do
+            if docker exec queue-test redis-cli ping | grep -q PONG; then
+              echo "REDIS_TEST_ADDR=$(docker port queue-test 6379/tcp)" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+
       - name: Run unit tests with coverage
         run: ./scripts/coverage-codecov.sh unit
 
@@ -161,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        race_module: [".", "driver/mysqlqueue", "driver/natsqueue", "driver/postgresqueue", "driver/rabbitmqqueue", "driver/redisqueue", "driver/sqlitequeue", "driver/sqlqueuecore", "driver/sqsqueue", "driver/temporalqueue"]
+        race_module: [".", "driver/asynqqueue", "driver/mysqlqueue", "driver/natsqueue", "driver/postgresqueue", "driver/rabbitmqqueue", "driver/redisqueue", "driver/sqlitequeue", "driver/sqlqueuecore", "driver/sqsqueue", "driver/temporalqueue"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,6 +189,19 @@ jobs:
       - name: Install module dependencies
         working-directory: ${{ matrix.race_module }}
         run: go mod download
+
+      - name: Start Redis for worker tests
+        if: matrix.race_module == 'driver/redisqueue'
+        run: |
+          docker run -d --name queue-test -p 127.0.0.1::6379 redis:7.4
+          for attempt in {1..30}; do
+            if docker exec queue-test redis-cli ping | grep -q PONG; then
+              echo "REDIS_TEST_ADDR=$(docker port queue-test 6379/tcp)" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
 
       - name: Run race tests
         working-directory: ${{ matrix.race_module }}

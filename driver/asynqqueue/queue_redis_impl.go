@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"bytes"
@@ -187,7 +187,7 @@ func newRedisTimelineStore(cfg Config) redisStateStore {
 }
 
 func (d *redisQueue) Driver() queue.Driver {
-	return queue.DriverRedis
+	return queue.DriverAsynq
 }
 
 func (d *redisQueue) Preflight(ctx context.Context) error {

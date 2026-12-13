@@ -141,7 +141,7 @@ func newRuntimeWithObserver(cfg Config, observer Observer) (queueRuntime, error)
 		q = newLocalQueueWithConfig(DriverWorkerpool, WorkerpoolConfig{})
 	case DriverDatabase:
 		return nil, optionalDriverMovedError(cfg.Driver)
-	case DriverRedis:
+	case DriverRedis, DriverAsynq:
 		return nil, optionalDriverMovedError(cfg.Driver)
 	case DriverNATS:
 		return nil, optionalDriverMovedError(cfg.Driver)
@@ -794,7 +794,7 @@ func (q *externalQueueRuntime) StartWorkers(ctx context.Context) error {
 	if err == nil {
 		q.mu.Lock()
 		q.worker = w
-		if q.common.driver == DriverRedis && q.common.contextPropagator != nil {
+		if (q.common.driver == DriverRedis || q.common.driver == DriverAsynq) && q.common.contextPropagator != nil {
 			adapter, ok := w.(driverWorkerBackendAdapter)
 			if !ok || !adapter.setHandlerContextPreparer(q.common.prepareDeliveryContext) {
 				err = fmt.Errorf("queue: Redis worker does not support context propagation")
@@ -1173,7 +1173,7 @@ func (q *queueCommon) wrapRegisteredHandler(jobType string, handler Handler) Han
 	// Redis worker emits process lifecycle events natively.
 	// Skip shared handler wrapping and decoration to avoid duplicate process_* events
 	// and context decoration.
-	if q.cfg.Driver == DriverRedis {
+	if q.cfg.Driver == DriverRedis || q.cfg.Driver == DriverAsynq {
 		return handler
 	}
 	wrapped := wrapHandlerContext(q.handlerContextDecorator, handler)
@@ -1474,6 +1474,8 @@ func optionalDriverMovedError(driver Driver) error {
 	switch driver {
 	case DriverTemporal:
 		return fmt.Errorf("temporal driver is optional; use goforj.dev/queue/driver/temporalqueue")
+	case DriverAsynq:
+		return fmt.Errorf("asynq driver moved; use goforj.dev/queue/driver/asynqqueue")
 	case DriverRedis:
 		return fmt.Errorf("redis driver moved; use goforj.dev/queue/driver/redisqueue")
 	case DriverNATS:

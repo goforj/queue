@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"errors"
@@ -38,12 +38,12 @@ type Config struct {
 	ShutdownTimeout time.Duration
 }
 
-// New creates a high-level Queue using the Redis backend.
+// New creates a high-level Queue using Asynq and its existing Redis keys.
 // @group Constructors
 //
-// Example: redis shorthand constructor
+// Example: Asynq shorthand constructor
 //
-//	q, err := redisqueue.New(
+//	q, err := asynqqueue.New(
 //		"127.0.0.1:6379",
 //		queue.WithWorkers(4), // optional; default: runtime.NumCPU() (min 1)
 //	)
@@ -55,13 +55,13 @@ func New(addr string, opts ...queue.Option) (*queue.Queue, error) {
 	return NewWithConfig(Config{Addr: addr}, opts...)
 }
 
-// NewWithConfig creates a high-level Queue using an explicit Redis driver config.
+// NewWithConfig creates a high-level Queue using an explicit Asynq configuration.
 // @group Constructors
 //
-// Example: redis config constructor
+// Example: Asynq config constructor
 //
-//	q, err := redisqueue.NewWithConfig(
-//		redisqueue.Config{
+//	q, err := asynqqueue.NewWithConfig(
+//		asynqqueue.Config{
 //			DriverBaseConfig: queueconfig.DriverBaseConfig{
 //				DefaultQueue: "critical", // default if empty: "default"
 //				Observer:     nil,        // default: nil
@@ -69,8 +69,7 @@ func New(addr string, opts ...queue.Option) (*queue.Queue, error) {
 //			Addr: "127.0.0.1:6379", // required
 //			Password: "",           // optional; default empty
 //			DB: 0,                  // optional; default 0
-//			Logger: nil,            // optional; default backend logger
-//			ServerLogLevel: redisqueue.ServerLogLevelDefault, // optional
+//			ServerLogLevel: asynqqueue.ServerLogLevelDefault, // optional
 //		},
 //		queue.WithWorkers(4), // optional; default: runtime.NumCPU() (min 1)
 //	)
@@ -84,7 +83,7 @@ func NewWithConfig(cfg Config, opts ...queue.Option) (*queue.Queue, error) {
 	}
 	observer := driverbridge.NewObserverSink(cfg.Observer)
 	rootCfg := queue.Config{
-		Driver:       queue.DriverRedis,
+		Driver:       queue.DriverAsynq,
 		DefaultQueue: cfg.DefaultQueue,
 		Logger:       cfg.Logger,
 	}

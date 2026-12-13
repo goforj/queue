@@ -16,6 +16,8 @@ replace goforj.dev/queue/driver/sqlitequeue => ../driver/sqlitequeue
 
 replace goforj.dev/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 
+replace goforj.dev/queue/driver/asynqqueue => ../driver/asynqqueue
+
 replace goforj.dev/queue/driver/redisqueue => ../driver/redisqueue
 
 replace goforj.dev/queue/driver/sqsqueue => ../driver/sqsqueue
@@ -31,6 +33,7 @@ require (
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.45.0
 	goforj.dev/queue v0.6.0
+	goforj.dev/queue/driver/asynqqueue v0.6.0
 	goforj.dev/queue/driver/mysqlqueue v0.6.0
 	goforj.dev/queue/driver/natsqueue v0.6.0
 	goforj.dev/queue/driver/postgresqueue v0.6.0
@@ -83,6 +86,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect
+	github.com/gomodule/redigo v1.9.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.22.0 // indirect

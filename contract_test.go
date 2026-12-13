@@ -515,6 +515,7 @@ func TestOptionContractCoverage_AllDriversAccountedFor(t *testing.T) {
 		DriverWorkerpool: "local contract suite",
 		DriverDatabase:   "local/integration database contract suites",
 		DriverRedis:      "integration redis contract suite",
+		DriverAsynq:      "Asynq wire and delivery contract suite",
 		DriverNATS:       "integration nats contract suite",
 		DriverSQS:        "integration sqs contract suite",
 		DriverRabbitMQ:   "integration rabbitmq contract suite",

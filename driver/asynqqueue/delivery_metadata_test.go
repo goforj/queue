@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"bytes"
@@ -138,7 +138,7 @@ func TestRedisDriverMetadataReachesMessageHandler(t *testing.T) {
 	producer := &redisQueue{client: client}
 	server := &serverStub{}
 	q, err := driverbridge.NewQueueFromDriver(
-		queue.Config{Driver: queue.DriverRedis, DefaultQueue: "default"},
+		queue.Config{Driver: queue.DriverAsynq, DefaultQueue: "default"},
 		nil,
 		producer,
 		func(int) (any, error) {

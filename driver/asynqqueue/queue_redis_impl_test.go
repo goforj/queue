@@ -1,4 +1,4 @@
-package redisqueue
+package asynqqueue
 
 import (
 	"context"
@@ -246,8 +246,8 @@ func TestRedisQueueConstruction(t *testing.T) {
 	if driver.client != client || driver.inspector != inspector || driver.timeline != state || driver.unique != state || driver.state != state || !driver.ownsClient {
 		t.Fatalf("new Redis queue did not preserve dependencies: %+v", driver)
 	}
-	if got := driver.Driver(); got != queue.DriverRedis {
-		t.Fatalf("driver = %q, want %q", got, queue.DriverRedis)
+	if got := driver.Driver(); got != queue.DriverAsynq {
+		t.Fatalf("driver = %q, want %q", got, queue.DriverAsynq)
 	}
 
 	cfg := Config{Addr: "redis.example:6380", Password: "secret", DB: 3}
@@ -829,7 +829,7 @@ func TestRedisQueue_ShutdownRetryClosesRootRuntime(t *testing.T) {
 	state := &redisStateStoreStub{closeErr: stateErr}
 	producer := newRedisQueue(client, inspector, state, true)
 	q, err := driverbridge.NewQueueFromDriver(
-		queue.Config{Driver: queue.DriverRedis, DefaultQueue: "default"},
+		queue.Config{Driver: queue.DriverAsynq, DefaultQueue: "default"},
 		nil,
 		producer,
 		nil,

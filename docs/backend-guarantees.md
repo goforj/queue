@@ -18,6 +18,7 @@ The table below reflects capability gates used by `integration/all/integration_s
 
 | Backend | Backoff | Restart Scenario | Delayed/Retry Restart Scenario | Poison Retry | Dispatch Context Cancel | Fixture No-Dupes | Ordering Scenario | Broker Fault Scenarios | Shutdown During Delay/Retry |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `asynq` | No | Yes | Yes | No | No | Yes | Yes | Yes | Yes |
 | `redis` | No | Yes | Yes | No | No | Yes | Yes | Yes | Yes |
 | `mysql` | Yes | Yes | Yes | Yes | Yes | Yes | No | No | Yes |
 | `postgres` | Yes | Yes | Yes | Yes | Yes | Yes | No | No | Yes |
@@ -62,7 +63,8 @@ Absent payloads, zero-byte payloads, and exact JSON `null` share one canonical a
 | --- | --- | --- |
 | `null`, `sync`, `workerpool` | One queue runtime instance | Claims live in memory and disappear when that runtime exits. Known pre-acceptance failures release their claim. |
 | `mysql`, `postgres`, `sqlite` | All producers sharing the database | The uniqueness claims and queue row commit in one database transaction. |
-| `redis` | All producers sharing Redis | TTL must be at least one second. A token-owned Redis claim is released after a definite Asynq physical duplicate. Other enqueue errors are ambiguous because Redis may have committed before the response was lost, so the claim remains until TTL to fail closed against duplicate retries. A producer crash before Asynq acceptance can therefore suppress work until the TTL expires. |
+| `redis` | Producers sharing a Redis database and queue | A Lua script claims uniqueness and enqueues the job atomically. TTL must be at least one second. A lost reply can leave the outcome unknown. |
+| `asynq` | All producers sharing Redis | TTL must be at least one second. A token-owned Redis claim is released after a definite Asynq physical duplicate. Other enqueue errors are ambiguous because Redis may have committed before the response was lost, so the claim remains until TTL to fail closed against duplicate retries. A producer crash before Asynq acceptance can therefore suppress work until the TTL expires. |
 | `nats`, `sqs`, `rabbitmq` | One queue runtime instance | Claims live in memory and disappear when that runtime exits. Failures known to occur before publication release their claim; ambiguous server roundtrip, send, or confirmation failures retain it until TTL to avoid admitting an immediate duplicate. |
 
 Claims use a fixed acquisition-time TTL; successful processing does not shorten the window. During the SQL producer transition, each accepted unique dispatch atomically stores both the exact historical physical key and the canonical logical key with its queue row. An outstanding lock under either format rejects the transaction, and normal expiry pruning removes both formats. This makes mixed versions contend only when their physical queue, type, and payload bytes match exactly. The historical delimiter format can conflate distinct canonical jobs, such as type `a` with payload `b:c` and type `a:b` with payload `c` on the same queue, so those conservative false collisions remain until historical claiming is retired.
@@ -79,7 +81,10 @@ Queue v0.4.1 orchestration producers used versioned payloads. Drain their active
 
 ### Redis (`DriverRedis`)
 
-- Uses Asynq-backed runtime semantics.
+- The standalone Redis driver uses a renewable lease. After a worker crash, another worker can reclaim the job once the lease expires. Handlers must tolerate redelivery.
+- Existing Asynq jobs require the Asynq driver. See [switch and roll back](../driver/redisqueue/README.md#switch-and-roll-back).
+
+### Asynq (`DriverAsynq`)
 - An accepted Asynq task is persisted in Redis, but handlers must tolerate redelivery around worker/process failures.
 - Asynq v0.26 archives an exhausted task before consulting its non-failure predicate. New tasks with an explicit retry budget carry one header-marked transport reserve. Workers expose the application retry budget and use the reserve for delivery settlement recovery. Deploy workers before producers; already-queued legacy tasks retain the upstream final-attempt behavior.
 - Shared suite treats custom backoff as unsupported in this runtime path (`supportsBackoff=false`).

@@ -124,6 +124,7 @@ func TestQueueErrorContract_Constructors(t *testing.T) {
 			want   string
 		}{
 			{driver: DriverRedis, want: "driver/redisqueue"},
+			{driver: DriverAsynq, want: "driver/asynqqueue"},
 			{driver: DriverNATS, want: "driver/natsqueue"},
 			{driver: DriverSQS, want: "driver/sqsqueue"},
 			{driver: DriverRabbitMQ, want: "driver/rabbitmqqueue"},

@@ -5,6 +5,7 @@ driver/mysqlqueue 1.27.0
 driver/natsqueue 1.27.0
 driver/postgresqueue 1.27.0
 driver/rabbitmqqueue 1.27.0
+driver/asynqqueue 1.27.0
 driver/redisqueue 1.27.0
 driver/sqlitequeue 1.27.0
 driver/sqlqueuecore 1.27.0

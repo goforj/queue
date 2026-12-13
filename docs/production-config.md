@@ -72,10 +72,7 @@ Notes:
 
 ### Redis (`DriverRedis`)
 
-Good default when:
-
-- you need a mature broker-backed queue with strong operational tooling
-- Redis is already part of your stack
+Use a standalone Redis database with persistence and `noeviction`. For existing Asynq keys and dashboards, choose `asynqqueue`. Read the [rollout guide](../driver/redisqueue/README.md) before changing drivers.
 
 Starting points:
 

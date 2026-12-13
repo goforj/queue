@@ -57,6 +57,7 @@ run_tooling_module() {
 "$ROOT_DIR/scripts/test-release-scripts.sh"
 "$ROOT_DIR/scripts/check-generated-docs.sh"
 run_root
+run_module "driver/asynqqueue"
 run_module "driver/redisqueue"
 run_module "driver/natsqueue"
 run_module "driver/sqsqueue"

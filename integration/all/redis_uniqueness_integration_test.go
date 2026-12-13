@@ -20,7 +20,7 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 
 	inspector := newRedisInspector(t)
 	queueName := uniqueQueueName("redis-canonical-unique")
-	cfg := withDefaultQueue(redisCfg(integrationRedis.addr), queueName)
+	cfg := withDefaultQueue(asynqCfg(integrationRedis.addr), queueName)
 	first, err := newQueue(cfg)
 	if err != nil {
 		t.Fatalf("new first redis producer: %v", err)
