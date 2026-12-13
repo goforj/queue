@@ -1,6 +1,6 @@
 # Redigo queue driver
 
-Use this optional driver to run GoForj Queue workers against standalone Redis. The existing `asynqqueue` driver continues to use Asynq. The native driver reports `redis` and the Asynq driver reports `asynq`. Each reads its own keys. **Upgrading the same import path does not move existing jobs.**
+Use `redisqueue` for standalone Redis. It uses Redigo and reports `queue.DriverRedis`. If you already run Asynq-backed workers, [drain their queues before upgrading](#switch-and-roll-back).
 
 ## Connect
 
@@ -50,11 +50,12 @@ The key prefix is `forj:queue:v1:`. Use Queue's administration APIs for these jo
 
 ## Switch and roll back
 
-1. Start new workers with the same handler versions and queue subscriptions. Keep the old workers running. Check readiness and send a test job with a known business key.
-2. Route a small, distinct set of producers to Redigo. Send each job through one driver only. The two drivers do not share uniqueness claims.
-3. Compare enqueue latency, age of the oldest pending job, backlog, retries, failed jobs, Redis memory and duplicate business effects. Compare metrics by driver.
-4. To roll back, route new dispatches to Asynq. Leave Redigo consumers running for jobs already accepted. Verify both delayed and retry queues as well as pending and active work.
-5. Retire a consumer only when its queues have drained and archived jobs have been reviewed or retained for later replay. Preserve the original driver for replay. Do not copy or rename Redis keys.
+The previous `redisqueue` release used Asynq. The native driver uses different keys and does not import those jobs. Remove `ServerLogLevel` and `ShutdownTimeout` from your driver configuration. Use the application logger and pass a deadline to `Shutdown`.
+
+1. Keep your previous binaries and stop producers, including scheduled dispatches.
+2. Leave the previous workers running until pending, active, delayed and retry jobs have drained. Review archived jobs and keep the previous binary if you need to replay them.
+3. Start the new workers with the same subscriptions. Verify a test job before restarting producers. The two formats have independent uniqueness claims.
+4. To roll back, stop producers again. Drain native jobs with native workers before restarting the previous binaries. Do not copy or rename keys.
 
 ## Check a deployment candidate
 
@@ -62,12 +63,9 @@ From the repository root, point `REDIS_TEST_ADDR` at a disposable standalone Red
 
 ```sh
 (cd driver/redisqueue && go test -race -count=3 ./...)
-cd integration
-for driver in redis asynq; do
-  INTEGRATION_REDIS_DRIVER=$driver REDIS_TEST_ADDR=$REDIS_TEST_ADDR \
-    REDIS_TEST_FAULTS=1 REDIS_TEST_JOBS=30000 \
-    go test -tags=rediscompare -count=1 -timeout=10m -v ./rediscompare
-done
+REDIS_TEST_FAULTS=1 REDIS_TEST_JOBS=30000 scripts/compare-redis.sh
 ```
+
+The script runs the same tests against the checkout and the Asynq-backed `redisqueue` v0.6.0 release. It selects the historical driver in a temporary module file.
 
 Set `REDIS_TEST_JOBS=1000000` and run only `TestLoad` with a 25-minute timeout for a longer check. The test verifies payloads, dispatch IDs, duplicates and final queue state. Use `REDIS_TEST_BYTES`, `REDIS_TEST_WINDOW` and `REDIS_TEST_PRODUCERS` to match the expected workload. The eight workers check payloads without application I/O. Use representative handlers for capacity planning.

@@ -7,11 +7,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
+
 	"math/rand"
 	"net"
 	"os"
-	"strconv"
+
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,7 +19,7 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
-	"github.com/hibiken/asynq"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 	amqp "github.com/rabbitmq/amqp091-go"
 	testcontainers "github.com/testcontainers/testcontainers-go"
@@ -63,8 +63,7 @@ var integrationRabbitMQ struct {
 }
 
 const (
-	redisApplicationMaxRetryHeader = "goforj-queue-application-max-retry"
-	redisDefaultJobTimeout         = 30 * time.Second
+	redisDefaultJobTimeout = 30 * time.Second
 )
 
 type runtimeWorkerBackend interface {
@@ -285,7 +284,9 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	start := time.Now()
 	queueName := uniqueQueueName("scenario-redis-lost-ack")
 	jobType := "job:scenario:redis-lost-ack"
-	cfg := withDefaultQueue(asynqCfg(integrationRedis.addr), queueName)
+	cfg := redisCfg(integrationRedis.addr)
+	cfg.DefaultQueue = queueName
+	cfg.Lease = 4 * time.Second
 	q, err := newQueueRuntime(cfg)
 	if err != nil {
 		t.Fatalf("new Redis chaos queue: %v", err)
@@ -329,6 +330,11 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 			handlerFailure <- err
 			return err
 		}
+		if attempt := DriverOptions(job).Attempt; attempt != 0 {
+			err := fmt.Errorf("transport recovery consumed %d application retries", attempt)
+			handlerFailure <- err
+			return err
+		}
 		invocation := attempts.Add(1)
 		// The idempotency key prevents the recovered physical delivery from repeating the external effect.
 		committed.CompareAndSwap(0, 1)
@@ -344,7 +350,6 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	w.Register(jobType, handler)
 	requireScenarioNoErr(t, "lost_ack_worker_start", w.StartWorkers(context.Background()))
 
-	inspector := newRedisInspector(t)
 	job := NewJob(jobType).
 		Payload(scenarioPayload{ID: 9702, Name: "lost-ack"}).
 		OnQueue(queueName).
@@ -359,7 +364,7 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("[lost_ack_handler_entered] handler did not start")
 	}
-	activeBeforeFault := waitForRedisActiveJob(t, inspector, queueName, jobType, 5*time.Second)
+	activeBeforeFault := onlyRedisJob(t, queueName, JobStateActive)
 
 	restartBroker := stopRedisBrokerForScenario(t)
 	release()
@@ -373,21 +378,12 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	cancelShutdown()
 	restartBroker()
 
-	recoveryInspector := newRedisInspector(t)
-	activeAfterFault := waitForRedisActiveJob(t, recoveryInspector, queueName, jobType, 5*time.Second)
+	activeAfterFault := onlyRedisJob(t, queueName, JobStateActive)
 	if activeAfterFault.ID != activeBeforeFault.ID {
 		t.Fatalf("[lost_ack_active_identity] active task ID = %q, want %q", activeAfterFault.ID, activeBeforeFault.ID)
 	}
-	leaseCtx, cancelLease := context.WithTimeout(context.Background(), 5*time.Second)
-	requireScenarioNoErr(t, "lost_ack_expire_lease", expireRedisLeaseForRecovery(leaseCtx, queueName, activeBeforeFault.ID))
-	cancelLease()
-	orphaned := waitForRedisActiveJob(t, recoveryInspector, queueName, jobType, 5*time.Second)
-	if !orphaned.IsOrphaned {
-		t.Fatal("[lost_ack_orphaned] aged active task was not reported as orphaned")
-	}
-
-	recoveryCfg := withDefaultQueue(asynqCfg(integrationRedis.addr), queueName)
-	recoveryWorker := newQueueBackedWorker(t, recoveryCfg, 1)
+	cfg.Addr = integrationRedis.addr
+	recoveryWorker := newQueueBackedWorker(t, cfg, 1)
 	recoveryWorker.Register(jobType, handler)
 	t.Cleanup(func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -398,19 +394,10 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	})
 	requireScenarioNoErr(t, "lost_ack_recovery_worker_start", recoveryWorker.StartWorkers(context.Background()))
 
-	retryTask := waitForRedisRetryJob(t, recoveryInspector, queueName, activeBeforeFault.ID, 5*time.Second)
-	if retryTask.Retried != 0 {
-		t.Fatalf("[lost_ack_retry_budget] transport recovery consumed %d application retries, want 0", retryTask.Retried)
-	}
-	if retryTask.MaxRetry != 1 {
-		t.Fatalf("[lost_ack_transport_reserve] transport max retry = %d, want one reserved recovery slot", retryTask.MaxRetry)
-	}
-	if !strings.Contains(retryTask.LastErr, asynq.ErrLeaseExpired.Error()) {
-		t.Fatalf("[lost_ack_recovery_cause] last error = %q, want %q", retryTask.LastErr, asynq.ErrLeaseExpired.Error())
-	}
-
 	select {
 	case <-redelivered:
+	case err := <-handlerFailure:
+		t.Fatal(err)
 	case <-time.After(15 * time.Second):
 		t.Fatal("[lost_ack_redelivered] recovered task was not delivered")
 	}
@@ -418,17 +405,18 @@ func TestIntegrationChaos_RedisBrokerDisconnectRedelivery(t *testing.T) {
 	settleDeadline := time.Now().Add(10 * time.Second)
 	settled := false
 	for time.Now().Before(settleDeadline) {
-		_, err := recoveryInspector.GetTaskInfo(queueName, activeBeforeFault.ID)
-		if errors.Is(err, asynq.ErrTaskNotFound) {
+		if inspectRedis(t, queueName, JobStateActive).Total == 0 {
 			settled = true
 			break
-		}
-		if err != nil {
-			t.Fatalf("[lost_ack_settlement] inspect recovered task: %v", err)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	requireScenarioTrue(t, "lost_ack_settled", settled, "recovered task remained unsettled")
+	for _, state := range []JobState{JobStatePending, JobStateRetry, JobStateScheduled, JobStateArchived} {
+		if total := inspectRedis(t, queueName, state).Total; total != 0 {
+			t.Fatalf("recovered job remained in %s", state)
+		}
+	}
 	requireScenarioTrue(t, "lost_ack_attempts", attempts.Load() == 2, "attempts=%d expected=2", attempts.Load())
 	requireScenarioTrue(t, "lost_ack_side_effect_once", committed.Load() == 1, "committed=%d expected=1", committed.Load())
 	reportScenarioDuration(t, testenv.BackendRedis, "scenario_broker_disconnect_during_handler_redelivery", time.Since(start))
@@ -438,12 +426,12 @@ func TestRedisIntegration_DispatchSmoke(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")
 	}
-	inspector := newRedisInspector(t)
-	q, err := newQueueRuntime(asynqCfg(integrationRedis.addr))
+	q, err := newQueueRuntime(redisCfg(integrationRedis.addr))
 	if err != nil {
 		t.Fatalf("new redis queue failed: %v", err)
 	}
 
+	defer q.Shutdown(context.Background())
 	queueName := uniqueQueueName("redis-smoke")
 	jobType := "job:smoke"
 	payload := []byte("hello")
@@ -451,7 +439,7 @@ func TestRedisIntegration_DispatchSmoke(t *testing.T) {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
-	pending := waitForPendingJob(t, inspector, queueName, 3*time.Second)
+	pending := onlyRedisJob(t, queueName, JobStatePending)
 	if pending.Type != jobType {
 		t.Fatalf("expected job type %q, got %q", jobType, pending.Type)
 	}
@@ -478,9 +466,8 @@ func TestRedisIntegration_DispatchMapsOptions(t *testing.T) {
 			}
 		}
 	})
-	inspector := newRedisInspector(t)
 	q, err := newQueueRuntime(withObserverAll(
-		withDefaultQueue(asynqCfg(integrationRedis.addr), queueName),
+		withDefaultQueue(redisCfg(integrationRedis.addr), queueName),
 		observer,
 	))
 	if err != nil {
@@ -501,6 +488,7 @@ func TestRedisIntegration_DispatchMapsOptions(t *testing.T) {
 
 	delay := 2 * time.Second
 	timeout := 7 * time.Second
+	assertRedisTimeout(t, timeout, timeout)
 	maxRetry := 4
 	start := time.Now()
 
@@ -516,18 +504,15 @@ func TestRedisIntegration_DispatchMapsOptions(t *testing.T) {
 		t.Fatalf("dispatch failed: %v", err)
 	}
 
-	scheduled := waitForScheduledJob(t, inspector, queueName, 3*time.Second)
+	scheduled := onlyRedisJob(t, queueName, JobStateScheduled)
 	if scheduled.Queue != queueName {
 		t.Fatalf("expected queue %q, got %q", queueName, scheduled.Queue)
 	}
-	if scheduled.Timeout != timeout {
-		t.Fatalf("expected timeout %s, got %s", timeout, scheduled.Timeout)
+	if scheduled.MaxRetry != maxRetry {
+		t.Fatalf("max retry = %d, want %d", scheduled.MaxRetry, maxRetry)
 	}
-	if scheduled.MaxRetry != maxRetry+1 {
-		t.Fatalf("expected transport max retry %d, got %d", maxRetry+1, scheduled.MaxRetry)
-	}
-	if got := scheduled.Headers[redisApplicationMaxRetryHeader]; got != fmt.Sprintf("%d", maxRetry) {
-		t.Fatalf("expected application max retry header %d, got %q", maxRetry, got)
+	if scheduled.NextProcessAt == nil {
+		t.Fatal("missing scheduled time")
 	}
 	if scheduled.NextProcessAt.Before(start.Add(delay - time.Second)) {
 		t.Fatalf("expected next process time after delay, got %s", scheduled.NextProcessAt)
@@ -549,25 +534,41 @@ func TestRedisIntegration_DefaultTimeoutApplied(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")
 	}
-	inspector := newRedisInspector(t)
-	q, err := newQueueRuntime(asynqCfg(integrationRedis.addr))
-	if err != nil {
-		t.Fatalf("new redis queue failed: %v", err)
-	}
+	assertRedisTimeout(t, 0, redisDefaultJobTimeout)
+}
 
-	queueName := uniqueQueueName("redis-default-timeout")
-	err = q.Dispatch(context.Background(),
-		NewJob("job:default-timeout").
-			Payload([]byte("opts")).
-			OnQueue(queueName),
-	)
+// assertRedisTimeout checks the actual deadline delivered to a handler.
+func assertRedisTimeout(t *testing.T, configured, want time.Duration) {
+	t.Helper()
+	name := uniqueQueueName("redis-timeout")
+	q, err := newQueueRuntime(withDefaultQueue(redisCfg(integrationRedis.addr), name))
 	if err != nil {
-		t.Fatalf("dispatch failed: %v", err)
+		t.Fatal(err)
 	}
-
-	pending := waitForPendingJob(t, inspector, queueName, 3*time.Second)
-	if pending.Timeout != redisDefaultJobTimeout {
-		t.Fatalf("expected default timeout %s, got %s", redisDefaultJobTimeout, pending.Timeout)
+	defer q.Shutdown(context.Background())
+	got := make(chan time.Duration, 1)
+	q.Register("deadline", func(ctx context.Context, _ Job) error {
+		deadline, _ := ctx.Deadline()
+		got <- time.Until(deadline)
+		return nil
+	})
+	if err := q.StartWorkers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	job := NewJob("deadline").OnQueue(name)
+	if configured > 0 {
+		job = job.Timeout(configured)
+	}
+	if err := q.Dispatch(t.Context(), job); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case remaining := <-got:
+		if remaining > want || remaining < want-time.Second {
+			t.Fatalf("remaining %s, want near %s", remaining, want)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("deadline probe timed out")
 	}
 }
 
@@ -575,7 +576,6 @@ func TestRedisIntegration_UniqueDuplicateMapsToErrDuplicate(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")
 	}
-	_ = newRedisInspector(t)
 	q, err := newQueueRuntime(redisCfg(integrationRedis.addr))
 	if err != nil {
 		t.Fatalf("new redis queue failed: %v", err)
@@ -599,7 +599,6 @@ func TestRedisIntegration_BackoffUnsupported(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")
 	}
-	_ = newRedisInspector(t)
 	q, err := newQueueRuntime(redisCfg(integrationRedis.addr))
 	if err != nil {
 		t.Fatalf("new redis queue failed: %v", err)
@@ -917,112 +916,33 @@ func waitForRabbitMQReady(url string, timeout time.Duration) error {
 	return fmt.Errorf("rabbitmq not ready: %w", lastErr)
 }
 
-func newRedisInspector(t *testing.T) *asynq.Inspector {
+// inspectRedis reads native jobs through the same admin API used by applications.
+func inspectRedis(t *testing.T, name string, state JobState) ListJobsResult {
 	t.Helper()
-	redisOpt := asynq.RedisClientOpt{Addr: integrationRedis.addr}
-	inspector := asynq.NewInspector(redisOpt)
-	t.Cleanup(func() {
-		_ = inspector.Close()
-	})
-	return inspector
+	q, err := newQueue(withDefaultQueue(redisCfg(integrationRedis.addr), name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Shutdown(context.Background())
+	page, err := q.ListJobs(t.Context(), ListJobsOptions{Queue: name, State: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page
+}
+
+// onlyRedisJob makes identity and delivery assertions against an isolated test queue.
+func onlyRedisJob(t *testing.T, name string, state JobState) JobSnapshot {
+	t.Helper()
+	page := inspectRedis(t, name, state)
+	if page.Total != 1 || len(page.Jobs) != 1 {
+		t.Fatalf("%s: expected one %s job, got %+v", name, state, page)
+	}
+	return page.Jobs[0]
 }
 
 func uniqueQueueName(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano())
-}
-
-func waitForPendingJob(t *testing.T, inspector *asynq.Inspector, queueName string, timeout time.Duration) *asynq.TaskInfo {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		jobs, err := inspector.ListPendingTasks(queueName)
-		if err != nil {
-			t.Fatalf("list pending jobs failed: %v", err)
-		}
-		if len(jobs) > 0 {
-			return jobs[0]
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("pending job not found for queue %q within %s", queueName, timeout)
-	return nil
-}
-
-func waitForScheduledJob(t *testing.T, inspector *asynq.Inspector, queueName string, timeout time.Duration) *asynq.TaskInfo {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		jobs, err := inspector.ListScheduledTasks(queueName)
-		if err != nil {
-			t.Fatalf("list scheduled jobs failed: %v", err)
-		}
-		if len(jobs) > 0 {
-			return jobs[0]
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("scheduled job not found for queue %q within %s", queueName, timeout)
-	return nil
-}
-
-// waitForRedisActiveJob returns the matching active task once Asynq has reserved it for a handler.
-func waitForRedisActiveJob(t *testing.T, inspector *asynq.Inspector, queueName, jobType string, timeout time.Duration) *asynq.TaskInfo {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		jobs, err := inspector.ListActiveTasks(queueName)
-		if err != nil {
-			t.Fatalf("list active jobs failed: %v", err)
-		}
-		for _, job := range jobs {
-			if job.Type == jobType {
-				return job
-			}
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("active job %q not found for queue %q within %s", jobType, queueName, timeout)
-	return nil
-}
-
-// waitForRedisRetryJob returns the matching recovered task while it still carries Asynq's lease-expiration evidence.
-func waitForRedisRetryJob(t *testing.T, inspector *asynq.Inspector, queueName, jobID string, timeout time.Duration) *asynq.TaskInfo {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		jobs, err := inspector.ListRetryTasks(queueName)
-		if err != nil {
-			t.Fatalf("list retry jobs failed: %v", err)
-		}
-		for _, job := range jobs {
-			if job.ID == jobID {
-				return job
-			}
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("retry job %q not found for queue %q within %s", jobID, queueName, timeout)
-	return nil
-}
-
-// expireRedisLeaseForRecovery moves an existing Asynq lease behind its recovery skew window so the test exercises recovery without a minute-scale sleep.
-func expireRedisLeaseForRecovery(ctx context.Context, queueName, jobID string) error {
-	leaseKey := fmt.Sprintf("asynq:{%s}:lease", queueName)
-	leaseScore := strconv.FormatInt(time.Now().Add(-31*time.Second).Unix(), 10)
-	exitCode, output, err := integrationRedis.container.Exec(ctx, []string{
-		"redis-cli", "ZADD", leaseKey, "XX", "CH", leaseScore, jobID,
-	})
-	if err != nil {
-		return fmt.Errorf("age Redis lease: %w", err)
-	}
-	_, err = io.Copy(io.Discard, output)
-	if err != nil {
-		return fmt.Errorf("read Redis lease response: %w", err)
-	}
-	if exitCode != 0 {
-		return fmt.Errorf("age Redis lease exited %d", exitCode)
-	}
-	return nil
 }
 
 // forceRedisRetryReady avoids the randomized production retry delay in a deterministic scenario.
@@ -1430,7 +1350,7 @@ func runIntegrationScenariosSuite(t *testing.T, fx scenarioFixture) {
 			OnQueue(fx.queueName)
 		poisonRetries := 2
 		if fx.name == testenv.BackendRedis {
-			// Redis/Asynq uses driver-managed retry delays when custom backoff is unsupported.
+			// Redis uses driver-managed retry delays when custom backoff is unsupported.
 			// Use fewer retries here to keep the poison/recovery invariant fast in CI.
 			poisonRetries = 1
 		}
@@ -1967,7 +1887,7 @@ func runIntegrationScenariosSuite(t *testing.T, fx scenarioFixture) {
 		var idempotencyCfg any
 		switch fx.name {
 		case testenv.BackendRedis:
-			// A dedicated queue lets the test advance exactly its own Asynq retry entry.
+			// A dedicated queue lets the test advance exactly its own Redis retry entry.
 			idempotencyQueueName = uniqueQueueName("scenario-redis-idempotency")
 			idempotencyCfg = withDefaultQueue(redisCfg(integrationRedis.addr), idempotencyQueueName)
 		case testenv.BackendSQS:

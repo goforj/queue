@@ -440,7 +440,7 @@ Why:
   - scenario results are visible in CI artifacts/logs with backend + scenario naming
 - Notes:
   - capability-gate unsupported fault injection paths explicitly
-  - Implemented in the scheduled and manually runnable `.github/workflows/soak.yml` `integration-chaos` subset. `TestIntegrationChaos_RedisBrokerDisconnectRedelivery` stops Redis while an idempotent handler is active, proves its successful return cannot be acknowledged, retains the same active task, and exercises Asynq lease recovery without consuming the application's zero-retry budget. The subset also runs `scenario_dispatch_during_broker_fault`, `scenario_consume_after_broker_recovery`, `scenario_worker_restart_recovery`, `scenario_worker_restart_delay_recovery`, and contention/shutdown race probes. Results include backend and scenario duration lines and per-backend log artifacts.
+  - Implemented in the scheduled and manually runnable `.github/workflows/soak.yml` `integration-chaos` subset. `TestIntegrationChaos_RedisBrokerDisconnectRedelivery` stops Redis while an idempotent handler is active, proves its successful return cannot be acknowledged, retains the same active task, and exercises native Redis lease recovery without consuming the application's zero-retry budget. The subset also runs `scenario_dispatch_during_broker_fault`, `scenario_consume_after_broker_recovery`, `scenario_worker_restart_recovery`, `scenario_worker_restart_delay_recovery`, and contention/shutdown race probes. Results include backend and scenario duration lines and per-backend log artifacts.
 
 Expand scheduled integration scenarios for:
 

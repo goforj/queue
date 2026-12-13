@@ -18,9 +18,8 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 		t.Skip("redis integration backend not selected")
 	}
 
-	inspector := newRedisInspector(t)
 	queueName := uniqueQueueName("redis-canonical-unique")
-	cfg := withDefaultQueue(asynqCfg(integrationRedis.addr), queueName)
+	cfg := withDefaultQueue(redisCfg(integrationRedis.addr), queueName)
 	first, err := newQueue(cfg)
 	if err != nil {
 		t.Fatalf("new first redis producer: %v", err)
@@ -77,10 +76,7 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 		t.Fatalf("cross-client accepted/duplicate results = %d/%d, want 1/1", accepted, duplicates)
 	}
 
-	pending, err := inspector.ListPendingTasks(queueName)
-	if err != nil {
-		t.Fatalf("list pending tasks after cross-client dispatch: %v", err)
-	}
+	pending := inspectRedis(t, queueName, JobStatePending).Jobs
 	if len(pending) != 1 {
 		t.Fatalf("pending tasks after cross-client dispatch = %d, want 1", len(pending))
 	}
@@ -119,10 +115,7 @@ func TestRedisIntegration_CanonicalUniqueAcrossClientsAndRestart(t *testing.T) {
 		t.Fatalf("canonical uniqueness claim expired after %s, before TTL %s", elapsed, ttl)
 	}
 
-	pending, err = inspector.ListPendingTasks(queueName)
-	if err != nil {
-		t.Fatalf("list pending tasks after uniqueness expiry: %v", err)
-	}
+	pending = inspectRedis(t, queueName, JobStatePending).Jobs
 	if len(pending) != 2 {
 		t.Fatalf("pending tasks after uniqueness expiry = %d, want 2", len(pending))
 	}

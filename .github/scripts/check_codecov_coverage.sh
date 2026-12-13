@@ -13,7 +13,7 @@ fail() {
 }
 
 integration_backends=(null sync workerpool redis mysql postgres sqlite nats sqs rabbitmq temporal)
-driver_modules=(asynqqueue mysqlqueue natsqueue postgresqueue rabbitmqqueue redisqueue sqlitequeue sqlqueuecore sqsqueue temporalqueue)
+driver_modules=(mysqlqueue natsqueue postgresqueue rabbitmqqueue redisqueue sqlitequeue sqlqueuecore sqsqueue temporalqueue)
 
 expected_profiles=("$ARTIFACTS_DIR/coverage-unit/coverage-unit.out")
 for backend in "${integration_backends[@]}"; do

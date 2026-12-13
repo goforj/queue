@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"goforj.dev/queue"
-	"goforj.dev/queue/driver/asynqqueue"
 	"goforj.dev/queue/driver/mysqlqueue"
 	"goforj.dev/queue/driver/natsqueue"
 	"goforj.dev/queue/driver/postgresqueue"
@@ -28,8 +27,6 @@ func NewQueueRuntime(cfg any) (Runtime, error) {
 		high, err = queue.New(c)
 	case redisqueue.Config:
 		high, err = redisqueue.NewWithConfig(c)
-	case asynqqueue.Config:
-		high, err = asynqqueue.NewWithConfig(c)
 	case natsqueue.Config:
 		high, err = natsqueue.NewWithConfig(c)
 	case sqsqueue.Config:
@@ -67,8 +64,6 @@ func NewQueue(cfg any, opts ...queue.Option) (*queue.Queue, error) {
 		return queue.New(c, opts...)
 	case redisqueue.Config:
 		return redisqueue.NewWithConfig(c, opts...)
-	case asynqqueue.Config:
-		return asynqqueue.NewWithConfig(c, opts...)
 	case natsqueue.Config:
 		return natsqueue.NewWithConfig(c, opts...)
 	case sqsqueue.Config:

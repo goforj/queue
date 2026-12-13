@@ -12,7 +12,6 @@ import (
 	"time"
 
 	. "goforj.dev/queue"
-	"goforj.dev/queue/driver/asynqqueue"
 	"goforj.dev/queue/driver/mysqlqueue"
 	"goforj.dev/queue/driver/natsqueue"
 	"goforj.dev/queue/driver/postgresqueue"
@@ -81,8 +80,6 @@ func withDefaultQueueAll[T any](cfg T, name string) T {
 		c.DefaultQueue = name
 	case *redisqueue.Config:
 		c.DefaultQueue = name
-	case *asynqqueue.Config:
-		c.DefaultQueue = name
 	case *natsqueue.Config:
 		c.DefaultQueue = name
 	case *sqsqueue.Config:
@@ -102,8 +99,6 @@ func withDefaultQueueAll[T any](cfg T, name string) T {
 func withObserverAll[T any](cfg T, observer Observer) T {
 	switch c := any(&cfg).(type) {
 	case *redisqueue.Config:
-		c.Observer = observer
-	case *asynqqueue.Config:
 		c.Observer = observer
 	case *natsqueue.Config:
 		c.Observer = observer

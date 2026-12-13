@@ -75,7 +75,6 @@ func TestNewOptionalDriverImportPaths(t *testing.T) {
 	}{
 		{DriverTemporal, "temporalqueue"},
 		{DriverRedis, "redisqueue"},
-		{DriverAsynq, "asynqqueue"},
 		{DriverNATS, "natsqueue"},
 		{DriverSQS, "sqsqueue"},
 		{DriverRabbitMQ, "rabbitmqqueue"},

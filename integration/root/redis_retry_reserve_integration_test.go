@@ -14,7 +14,7 @@ import (
 	"goforj.dev/queue/integration/testenv"
 )
 
-// TestRedisIntegration_FinalUncommittedRedeliversSameAttempt proves the reserved transport slot against the real Asynq processor.
+// TestRedisIntegration_FinalUncommittedRedeliversSameAttempt verifies that native Redis redelivery preserves the application attempt.
 func TestRedisIntegration_FinalUncommittedRedeliversSameAttempt(t *testing.T) {
 	if !integrationBackendEnabled(testenv.BackendRedis) {
 		t.Skip("redis integration backend not selected")

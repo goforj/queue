@@ -63,7 +63,7 @@ type strictRegistrationRuntimeBackendStub struct {
 	registrations map[string]int
 }
 
-// Register panics when one worker receives the same pattern twice, matching Asynq ServeMux behavior.
+// Register rejects duplicate patterns to detect repeated registration during startup retries.
 func (s *strictRegistrationRuntimeBackendStub) Register(jobType string, handler Handler) {
 	if s.registrations == nil {
 		s.registrations = make(map[string]int)

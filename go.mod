@@ -14,8 +14,6 @@ replace goforj.dev/queue/driver/sqlitequeue => ./driver/sqlitequeue
 
 replace goforj.dev/queue/driver/rabbitmqqueue => ./driver/rabbitmqqueue
 
-replace goforj.dev/queue/driver/asynqqueue => ./driver/asynqqueue
-
 replace goforj.dev/queue/driver/redisqueue => ./driver/redisqueue
 
 replace goforj.dev/queue/driver/sqsqueue => ./driver/sqsqueue

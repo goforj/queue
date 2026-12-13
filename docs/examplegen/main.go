@@ -587,7 +587,7 @@ func writeMain(base string, fd *FuncDoc, moduleImportPath, importPath string) er
 			imports["syscall"] = true
 		}
 		if strings.Contains(ex.Code, "redis.") {
-			imports["github.com/redis/go-redis/v9"] = true
+			imports["github.com/gomodule/redigo/redis"] = true
 		}
 		if containsPkgSelector(ex.Code, "time") {
 			imports["time"] = true

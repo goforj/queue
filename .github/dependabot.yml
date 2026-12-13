@@ -10,7 +10,6 @@ updates:
       - /driver/natsqueue
       - /driver/postgresqueue
       - /driver/rabbitmqqueue
-      - /driver/asynqqueue
       - /driver/redisqueue
       - /driver/sqlitequeue
       - /driver/sqlqueuecore

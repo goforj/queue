@@ -4,7 +4,6 @@ package all_test
 
 import (
 	"goforj.dev/queue"
-	"goforj.dev/queue/driver/asynqqueue"
 	"goforj.dev/queue/driver/mysqlqueue"
 	"goforj.dev/queue/driver/natsqueue"
 	"goforj.dev/queue/driver/postgresqueue"
@@ -12,8 +11,8 @@ import (
 	"goforj.dev/queue/driver/redisqueue"
 	"goforj.dev/queue/driver/sqlitequeue"
 	"goforj.dev/queue/driver/sqsqueue"
-	"goforj.dev/queue/integration/testenv"
 	"goforj.dev/queue/queueconfig"
+	"goforj.dev/queue/integration/testenv"
 )
 
 func nullCfg() queue.Config       { return queue.Config{Driver: queue.DriverNull} }
@@ -54,8 +53,6 @@ func withDefaultQueue[T any](cfg T, name string) T {
 		c.DefaultQueue = name
 	case *redisqueue.Config:
 		c.DefaultQueue = name
-	case *asynqqueue.Config:
-		c.DefaultQueue = name
 	case *natsqueue.Config:
 		c.DefaultQueue = name
 	case *sqsqueue.Config:
@@ -74,6 +71,3 @@ func withDefaultQueue[T any](cfg T, name string) T {
 
 func mysqlDSN(addr string) string    { return testenv.MySQLDSN(addr) }
 func postgresDSN(addr string) string { return testenv.PostgresDSN(addr) }
-
-// asynqCfg selects the original transport for assertions against Asynq's inspector.
-func asynqCfg(addr string) asynqqueue.Config { return asynqqueue.Config{Addr: addr} }

@@ -16,8 +16,6 @@ replace goforj.dev/queue/driver/sqlitequeue => ../driver/sqlitequeue
 
 replace goforj.dev/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 
-replace goforj.dev/queue/driver/asynqqueue => ../driver/asynqqueue
-
 replace goforj.dev/queue/driver/redisqueue => ../driver/redisqueue
 
 replace goforj.dev/queue/driver/sqsqueue => ../driver/sqsqueue
@@ -26,14 +24,12 @@ replace goforj.dev/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
-	github.com/hibiken/asynq v0.26.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	go.temporal.io/api v1.62.12
 	go.temporal.io/sdk v1.45.0
 	goforj.dev/queue v0.6.0
-	goforj.dev/queue/driver/asynqqueue v0.6.0
 	goforj.dev/queue/driver/mysqlqueue v0.6.0
 	goforj.dev/queue/driver/natsqueue v0.6.0
 	goforj.dev/queue/driver/postgresqueue v0.6.0
@@ -114,13 +110,10 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/power-devops/perfstat v0.0.0-20240221224432-82ca36839d55 // indirect
-	github.com/redis/go-redis/v9 v9.24.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/robfig/cron v1.2.0 // indirect
-	github.com/robfig/cron/v3 v3.0.1 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.6 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/tklauser/go-sysconf v0.4.0 // indirect
@@ -132,7 +125,6 @@ require (
 	go.opentelemetry.io/otel/log v1.47.0 // indirect
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
-	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	goforj.dev/queue/driver/sqlqueuecore v0.6.0 // indirect
 	golang.org/x/crypto v0.60.0 // indirect

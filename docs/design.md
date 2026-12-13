@@ -98,7 +98,7 @@ Supported drivers:
 - `sync` (inline execution)
 - `workerpool` (in-process async)
 - `database` (`sqlite`, `mysql`, `postgres/pgx`)
-- `redis` (Asynq-backed)
+- `redis` (standalone Redis)
 - `nats`
 - `sqs`
 - `rabbitmq`
@@ -107,7 +107,7 @@ Execution model summary:
 
 - `sync` and `workerpool` are local runtimes.
 - `database` persists jobs in SQL and polls/claims work.
-- `redis` uses Asynq queue + separate worker server.
+- `redis` uses Redigo and renewable leases for worker recovery.
 - `nats`/`sqs`/`rabbitmq` each have producer + worker implementations with retry/delay mapping behavior.
 
 Implementation detail:

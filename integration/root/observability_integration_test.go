@@ -213,7 +213,7 @@ func TestObservabilityIntegration_AllBackends(t *testing.T) {
 				}
 				drainWait := 8 * time.Second
 				if fx.name == testenv.BackendRedis {
-					// Redis/Asynq can lag event-driven counters slightly under CI load.
+					// Redis can lag event-driven counters slightly under CI load.
 					drainWait = 20 * time.Second
 				}
 				waitForObservabilityScenario(t, "collector_drained", drainWait, func() bool {

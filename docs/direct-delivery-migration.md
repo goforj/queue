@@ -17,7 +17,6 @@ Drivers carry the record using their native transport boundary:
 
 - Sync and Workerpool retain it privately on the in-memory `Job` value.
 - Native Redis stores metadata in the job envelope.
-- Asynq stores JSON in the `goforj-queue-driver-job-metadata` Asynq header.
 - NATS, SQS, and RabbitMQ add an optional `metadata` member to their existing transport message.
 - SQL stores JSON in the nullable `queue_jobs.metadata_json` column.
 

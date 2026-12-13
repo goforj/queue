@@ -72,7 +72,7 @@ Notes:
 
 ### Redis (`DriverRedis`)
 
-Use a standalone Redis database with persistence and `noeviction`. For existing Asynq keys and dashboards, choose `asynqqueue`. Read the [rollout guide](../driver/redisqueue/README.md) before changing drivers.
+Use a standalone Redis database with persistence and `noeviction`. Read the [rollout guide](../driver/redisqueue/README.md) before upgrading an existing Redis deployment.
 
 Starting points:
 
