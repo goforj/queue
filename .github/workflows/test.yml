@@ -257,6 +257,7 @@ jobs:
 
   coverage:
     permissions:
+      checks: read
       contents: read
       id-token: write
     needs: [unit, integration-all]
@@ -300,6 +301,8 @@ jobs:
 
       - name: Wait for the exact Codecov report
         env:
+          GH_TOKEN: ${{ github.token }}
+          CODECOV_PR_NUMBER: ${{ github.event.pull_request.number }}
           CODECOV_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CODECOV_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CODECOV_UPLOAD_NAME: complete-test-suite-${{ github.run_id }}-${{ github.run_attempt }}

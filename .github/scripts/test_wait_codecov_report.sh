@@ -18,7 +18,21 @@ fake_curl() {
     */uploads/*)
       fake_uploads "$url"
       ;;
+    */pulls/55/)
+      jq -cn --arg scenario "$CODECOV_TEST_SCENARIO" '{
+        pullid:55,head_totals:{files:10,lines:100,hits:80,misses:10,partials:10,coverage:80,
+          sessions:(if $scenario=="limited-stale" then 2 else 1 end)},
+        patch:{hits:4,misses:1,partials:0,coverage:80}
+      }'
+      ;;
     */compare/*)
+      if [[ "$CODECOV_TEST_SCENARIO" == offline ]]; then
+        return 22
+      fi
+      if [[ "$CODECOV_TEST_SCENARIO" == limited* ]]; then
+        echo '{"detail":"Github API rate limit error: Forbidden"}'
+        return 22
+      fi
       fake_comparison
       ;;
     */commits/*)
@@ -90,6 +104,29 @@ fake_comparison() {
   esac
 }
 
+# fake_checks models the GitHub app result without using credentials or the network.
+fake_checks() {
+  local base="$base_sha" head="$head_sha" status=success app=codecov percent=80
+  case "$CODECOV_TEST_SCENARIO" in
+    limited-base) base="$head_sha" ;;
+    limited-head) head="$base_sha" ;;
+    limited-failed) status=failure ;;
+    limited-app) app=other ;;
+    limited-percent) percent=81 ;;
+    limited-unavailable) return 1 ;;
+  esac
+  jq -cn --arg head "$head" --arg base "$base" --arg status "$status" --arg app "$app" --arg percent "$percent" '{
+    check_runs:[{app:{slug:$app},name:"codecov/patch",head_sha:$head,conclusion:$status,
+      pull_requests:[{number:55,head:{sha:$head},base:{sha:$base}}],
+      output:{title:($percent + ".00% of diff hit")}}]
+  }'
+}
+
+if [[ "${0##*/}" == "gh" ]]; then
+  fake_checks
+  exit
+fi
+
 if [[ "${0##*/}" == "curl" ]]; then
   fake_curl "$@"
   exit
@@ -100,6 +137,7 @@ guard="$script_dir/wait_codecov_report.sh"
 fake_bin="$(mktemp -d "${TMPDIR:-/tmp}/queue-codecov-guard.XXXXXX")"
 trap 'rm -rf -- "$fake_bin"' EXIT
 ln -s "$script_dir/test_wait_codecov_report.sh" "$fake_bin/curl"
+ln -s "$script_dir/test_wait_codecov_report.sh" "$fake_bin/gh"
 
 # run_guard isolates the API scenario while keeping guard timeouts short.
 run_guard() {
@@ -108,6 +146,7 @@ run_guard() {
   local requested_base="${3-$base_sha}"
 
   PATH="$fake_bin:$PATH" \
+    CODECOV_PR_NUMBER=55 \
     CODECOV_API_BASE="https://mock.invalid" \
     CODECOV_BASE_SHA="$requested_base" \
     CODECOV_SHA="$head_sha" \
@@ -165,5 +204,11 @@ require_success single single-run "" "project 80%, patch n/a%"
 require_failure stale current-run "comparison: ready"
 require_failure null-patch single-run "comparison: totals incomplete"
 require_failure malformed single-run "upload: API unavailable or invalid"
+
+require_failure offline single-run "comparison: API unavailable or invalid"
+require_success limited single-run "$base_sha" "project 80%, patch 80%"
+for scenario in stale base head failed app percent unavailable; do
+  require_failure "limited-$scenario" single-run "awaiting matching Codecov patch check"
+done
 
 echo "Codecov report guard tests passed"

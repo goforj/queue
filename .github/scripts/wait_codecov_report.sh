@@ -59,7 +59,7 @@ comparison_json=""
 
 fetch_json() {
   local url="$1"
-  curl --fail --silent --show-error \
+  curl --fail-with-body --silent --show-error \
     --connect-timeout 10 \
     --max-time 20 \
     "$url" 2>/dev/null | jq -ce '.' 2>/dev/null
@@ -109,6 +109,30 @@ fetch_uploads() {
   result_count="$(jq 'length' <<<"$results")" || return 1
   (( result_count == expected_count )) || return 1
   jq -cn --argjson results "$results" '{results: $results}'
+}
+
+# verify_pull_report binds Codecov's mutable PR totals to the exact app check
+# and the already verified commit aggregate when its compare endpoint is throttled.
+verify_pull_report() {
+  local number="${CODECOV_PR_NUMBER:-}" checks report totals
+  [[ "$number" =~ ^[1-9][0-9]*$ ]] || return 1
+  report="$(fetch_json "$api_base/pulls/$number/")" || return 1
+  totals="$(jq -c '.totals' <<<"$commit_json")" || return 1
+  checks="$(gh api "repos/$repository/commits/$sha/check-runs?check_name=codecov%2Fpatch&filter=latest")" || return 1
+  jq -e --argjson pull "$report" --argjson number "$number" --argjson totals "$totals" \
+    --arg head "$sha" --arg base "$base_sha" '
+      def counts: [.files,.lines,.hits,.misses,.partials,.coverage,.sessions];
+      $pull.pullid == $number and
+      ($pull.head_totals | counts) == ($totals | counts) and
+      ($pull.patch | [.coverage,.hits,.misses,.partials] | all(.[]; type == "number")) and
+      any(.check_runs[]?;
+        .app.slug == "codecov" and .name == "codecov/patch" and
+        .head_sha == $head and .conclusion == "success" and
+        any(.pull_requests[]?; .number == $number and .head.sha == $head and .base.sha == $base) and
+        ((.output.title | split("%")[0] | tonumber) == $pull.patch.coverage)
+      )
+    ' >/dev/null <<<"$checks" || return 1
+  comparison_json="$(jq -c '{totals:{patch:.patch}}' <<<"$report")"
 }
 
 echo "Codecov report guard: waiting for upload $upload_name at $sha"
@@ -203,6 +227,12 @@ while (( SECONDS < deadline )); do
         ((.totals.head.sessions // 0) == ($commit.totals.sessions // -1)) and
         (.totals.head | coverage_totals) == ($commit.totals | coverage_totals)
       ' >/dev/null <<<"$comparison_json"; then
+        comparison_ready=true
+      fi
+    elif jq -se 'length == 1 and .[0].detail == "Github API rate limit error: Forbidden"' >/dev/null <<<"$comparison_json"; then
+      comparison_state="rate limited, awaiting matching Codecov patch check"
+      if verify_pull_report; then
+        echo "Codecov report guard: verified PR totals against the Codecov check after rate limiting"
         comparison_ready=true
       fi
     else
