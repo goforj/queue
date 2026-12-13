@@ -23,16 +23,16 @@ replace goforj.dev/queue/driver/rabbitmqqueue => ../driver/rabbitmqqueue
 replace goforj.dev/queue/driver/temporalqueue => ../driver/temporalqueue
 
 require (
-	goforj.dev/queue v0.6.0
-	goforj.dev/queue/driver/mysqlqueue v0.6.0
-	goforj.dev/queue/driver/natsqueue v0.6.0
-	goforj.dev/queue/driver/postgresqueue v0.6.0
-	goforj.dev/queue/driver/rabbitmqqueue v0.6.0
-	goforj.dev/queue/driver/redisqueue v0.6.0
-	goforj.dev/queue/driver/sqlitequeue v0.6.0
-	goforj.dev/queue/driver/sqlqueuecore v0.6.0
-	goforj.dev/queue/driver/sqsqueue v0.6.0
-	goforj.dev/queue/driver/temporalqueue v0.6.0
+	goforj.dev/queue v0.8.0
+	goforj.dev/queue/driver/mysqlqueue v0.8.0
+	goforj.dev/queue/driver/natsqueue v0.8.0
+	goforj.dev/queue/driver/postgresqueue v0.8.0
+	goforj.dev/queue/driver/rabbitmqqueue v0.8.0
+	goforj.dev/queue/driver/redisqueue v0.8.0
+	goforj.dev/queue/driver/sqlitequeue v0.8.0
+	goforj.dev/queue/driver/sqlqueuecore v0.8.0
+	goforj.dev/queue/driver/sqsqueue v0.8.0
+	goforj.dev/queue/driver/temporalqueue v0.8.0
 )
 
 require (
