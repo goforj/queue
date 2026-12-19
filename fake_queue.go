@@ -25,7 +25,9 @@ type FakeQueue struct {
 type fakeQueueState struct {
 	defaultQueue string
 	mu           sync.RWMutex
-	records      []DispatchRecord
+	records      []fakeDelivery
+	failures     []error
+	handlers     map[string]func(context.Context, Message) error
 }
 
 // NewFake creates the canonical fake for job tests.
@@ -46,7 +48,7 @@ func NewFake() *FakeQueue {
 	fake := &FakeQueue{
 		state: &fakeQueueState{
 			defaultQueue: "default",
-			records:      make([]DispatchRecord, 0),
+			handlers:     make(map[string]func(context.Context, Message) error),
 		},
 	}
 	return fake
@@ -97,20 +99,14 @@ func (f *FakeQueue) Dispatch(ctx context.Context, job any) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	queueName := dispatchJob.jobOptions().queueName
-	if queueName == "" {
-		queueName = f.state.defaultQueue
+	if err := f.takeFailure(); err != nil {
+		return err
 	}
-	f.state.mu.Lock()
-	f.state.records = append(f.state.records, DispatchRecord{
-		Job:   cloneJob(dispatchJob),
-		Queue: queueName,
-	})
-	f.state.mu.Unlock()
+	f.record(dispatchJob, f.state.defaultQueue, nil, "")
 	return nil
 }
 
-// Register is a compatibility no-op because the recording fake never executes handlers.
+// Register is a compatibility no-op because explicit execution uses Registrar.
 // @group Testing
 //
 // Example: register no-op on fake
@@ -211,7 +207,7 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 	return job
 }
 
-// Reset clears recorded dispatches.
+// Reset clears recorded dispatches and pending failures while keeping registered handlers.
 // @group Testing
 //
 // Example: reset records
@@ -226,6 +222,7 @@ func fakeBusJob(jobType string, payload []byte, opts busruntime.JobOptions, lega
 func (f *FakeQueue) Reset() {
 	f.state.mu.Lock()
 	f.state.records = nil
+	f.state.failures = nil
 	f.state.mu.Unlock()
 }
 

@@ -189,6 +189,7 @@ func WithLegacyDirectEnvelope() Option {
 // It owns job execution and the selected driver lifecycle.
 // @group Queue
 type Queue struct {
+	recorder             *fakeRegistrar
 	q                    queueRuntime
 	jobs                 *job.Jobs
 	lifecycle            runtimehook.DriverLifecycle
@@ -387,6 +388,9 @@ func (r *Queue) Register(jobType string, handler func(context.Context, Message) 
 	if r == nil || handler == nil {
 		return
 	}
+	if r.recorder != nil {
+		r.recorder.Register(jobType, handler)
+	}
 	r.jobs.Register(jobType, func(ctx context.Context, message job.Context) error {
 		return handler(ctx, messageFromJob(message))
 	})
@@ -455,6 +459,30 @@ func (r *Queue) Dispatch(ctx context.Context, job Job) (DispatchResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if r.recorder != nil {
+		if err := job.validate(); err != nil {
+			return DispatchResult{}, err
+		}
+		if err := ctx.Err(); err != nil {
+			return DispatchResult{}, err
+		}
+		if job.options.queueName == "" {
+			return DispatchResult{}, fmt.Errorf("job queue is required")
+		}
+		if err := r.recorder.fake.takeFailure(); err != nil {
+			return DispatchResult{}, err
+		}
+		result, err := r.dispatch(ctx, job)
+		if err == nil {
+			r.recorder.fake.record(job, job.options.queueName, r.recorder, result.DispatchID)
+		}
+		return result, err
+	}
+	return r.dispatch(ctx, job)
+}
+
+// dispatch keeps both supported wire formats behind one acceptance boundary.
+func (r *Queue) dispatch(ctx context.Context, job Job) (DispatchResult, error) {
 	if r.legacyDirectEnvelope {
 		legacy, legacyErr := toLegacyJob(job)
 		if legacyErr != nil {

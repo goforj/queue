@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	// Reset clears recorded dispatches.
+	// Reset clears recorded dispatches and pending failures while keeping registered handlers.
 
 	// Example: reset records
 	fake := queue.NewFake()
