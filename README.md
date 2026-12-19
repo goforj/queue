@@ -17,7 +17,7 @@
 <!-- goforj:release-badges:end -->
     <a href="https://codecov.io/gh/goforj/queue"><img src="https://codecov.io/gh/goforj/queue/graph/badge.svg?token=40Z5UQATME"/></a>
 <!-- test-count:embed:start -->
-    <img src="https://img.shields.io/badge/unit_tests-452-brightgreen" alt="Unit tests (executed count)">
+    <img src="https://img.shields.io/badge/unit_tests-453-brightgreen" alt="Unit tests (executed count)">
     <img src="https://img.shields.io/badge/integration_tests-603-blue" alt="Integration tests (executed count)">
 <!-- test-count:embed:end -->
 
@@ -2226,6 +2226,18 @@ driver := fake.Driver()
 
 FailNext rejects the next valid dispatch without recording it. Failures apply in order.
 
+```go
+jobs := queue.NewFake()
+offline := errors.New("offline")
+jobs.FailNext(offline)
+invoice := queue.Define[int]("invoice")
+err := invoice.Enqueue(t.Context(), jobs.Dispatcher(), 42)
+if !errors.Is(err, offline) {
+	t.Fatalf("enqueue = %v, want offline", err)
+}
+jobs.AssertNothingDispatched(t)
+```
+
 #### <a id="queue-newfake"></a>NewFake
 
 NewFake creates the canonical fake for job tests.
@@ -2246,6 +2258,19 @@ fmt.Println(len(records), records[0].Queue, records[0].Job.Type)
 
 Queue creates a null queue that records accepted jobs and supports explicit Run calls.
 Each handle keeps its own registrations. No workers start.
+
+```go
+jobs := queue.NewFake()
+billing, err := jobs.Queue("billing")
+if err != nil {
+	t.Fatal(err)
+}
+invoice := queue.Define[int]("invoice").OnQueue("billing")
+if err := invoice.Enqueue(t.Context(), billing, 42); err != nil {
+	t.Fatal(err)
+}
+jobs.AssertDispatchedOn(t, "billing", "invoice")
+```
 
 #### <a id="queue-fakequeue-ready"></a>FakeQueue.Ready
 
@@ -2282,10 +2307,40 @@ fake.Register("emails:send", func(context.Context, queue.Job) error { return nil
 
 Registrar binds handlers for jobs submitted directly to the fake or its Dispatcher.
 
+```go
+jobs := queue.NewFake()
+invoice := queue.Define[int]("invoice")
+var handled int
+invoice.Register(jobs.Registrar(), func(_ context.Context, id int) error {
+	handled = id
+	return nil
+})
+if err := invoice.Enqueue(t.Context(), jobs.Dispatcher(), 42); err != nil {
+	t.Fatal(err)
+}
+if err := jobs.Run(t.Context(), 0); err != nil {
+	t.Fatal(err)
+}
+if handled != 42 {
+	t.Fatalf("handled invoice %d, want 42", handled)
+}
+```
+
 #### <a id="queue-fakequeue-requirepayload"></a>FakeQueue.RequirePayload
 
 RequirePayload returns the only matching job's decoded payload. A queue on the
 definition limits the match to that queue. Diagnostics omit payload contents.
+
+```go
+jobs := queue.NewFake()
+invoice := queue.Define[int]("invoice").OnQueue("billing")
+if err := invoice.Enqueue(t.Context(), jobs.Dispatcher(), 42); err != nil {
+	t.Fatal(err)
+}
+if id := jobs.RequirePayload(t, invoice); id != 42 {
+	t.Fatalf("invoice ID = %d, want 42", id)
+}
+```
 
 #### <a id="queue-fakequeue-reset"></a>FakeQueue.Reset
 
@@ -2305,6 +2360,27 @@ fmt.Println(len(fake.Records()))
 
 Run calls the handler for one zero-based record synchronously. Each call is one
 attempt, without middleware, delay or automatic retries. Records remain available.
+
+```go
+jobs := queue.NewFake()
+offline := errors.New("offline")
+jobs.Registrar().Register("invoice", func(_ context.Context, msg queue.Message) error {
+	if msg.Attempt == 1 {
+		return offline
+	}
+	return nil
+})
+if err := jobs.Dispatch(t.Context(), queue.NewJob("invoice")); err != nil {
+	t.Fatal(err)
+}
+if err := jobs.Run(t.Context(), 0); !errors.Is(err, offline) {
+	t.Fatalf("first attempt = %v, want offline", err)
+}
+if err := jobs.Run(t.Context(), 0); err != nil {
+	t.Fatal(err)
+}
+jobs.AssertCount(t, 1)
+```
 
 #### <a id="queue-fakequeue-shutdown"></a>FakeQueue.Shutdown
 
