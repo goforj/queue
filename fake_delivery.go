@@ -25,11 +25,10 @@ type fakeRegistrar struct {
 // @group Testing
 func (f *FakeQueue) Queue(name string, opts ...Option) (*Queue, error) {
 	q, err := New(Config{Driver: DriverNull, DefaultQueue: name}, opts...)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		q.recorder = &fakeRegistrar{fake: f, handlers: make(map[string]func(context.Context, Message) error)}
 	}
-	q.recorder = &fakeRegistrar{fake: f, handlers: make(map[string]func(context.Context, Message) error)}
-	return q, nil
+	return q, err
 }
 
 // Registrar binds handlers for jobs submitted directly to the fake or its Dispatcher.
