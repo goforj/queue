@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	// Register is a compatibility no-op because the recording fake never executes handlers.
+	// Register is a compatibility no-op because explicit execution uses Registrar.
 
 	// Example: register no-op on fake
 	fake := queue.NewFake()
