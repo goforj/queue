@@ -30,6 +30,7 @@ type localQueue struct {
 	shutdownOnce   sync.Once
 	workerWG       sync.WaitGroup
 
+	syncPanic       error
 	syncWorkMu      sync.Mutex
 	syncWorkPending int
 	syncWorkIdle    chan struct{}
@@ -557,14 +558,7 @@ func (d *localQueue) worker(workQueue <-chan queuedJob) {
 				workerCtx, cancel = context.WithTimeout(workerCtx, jobTimeout)
 				defer cancel()
 			}
-			func() {
-				defer func() {
-					if recovered := recover(); recovered != nil {
-						runErr = fmt.Errorf("panic: %v", recovered)
-					}
-				}()
-				runErr = d.runWithRetry(workerCtx, job.job, job.opts)
-			}()
+			runErr = d.runWithRetry(workerCtx, job.job, job.opts)
 		}()
 	}
 }
@@ -588,7 +582,21 @@ func (d *localQueue) run(ctx context.Context, job Job) error {
 	return handler(ctx, job)
 }
 
-func (d *localQueue) runWithRetry(ctx context.Context, job Job, parsed jobOptions) error {
+// Recover outside the retry loop: a panicking handler may already have
+// performed side effects. Both local drivers account for the returned failure.
+func (d *localQueue) runWithRetry(ctx context.Context, job Job, parsed jobOptions) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = handlerPanicError(recovered)
+			if d.driver == DriverSync && parsed.delay > 0 {
+				d.syncWorkMu.Lock()
+				if d.syncPanic == nil {
+					d.syncPanic = fmt.Errorf("delayed Sync dispatch %s: %w", ResolveObservedJobMetadataFromJob(job).DispatchID, err)
+				}
+				d.syncWorkMu.Unlock()
+			}
+		}
+	}()
 	if ctx == nil {
 		ctx = context.Background()
 	}

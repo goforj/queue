@@ -629,6 +629,15 @@ func (r *Queue) Shutdown(ctx context.Context) error {
 		defer cancel()
 	}
 	err := r.q.Shutdown(ctx)
+	// Report an unobserved asynchronous panic only after a successful drain,
+	// so it cannot prevent the runtime from completing shutdown.
+	if native, ok := r.q.(*nativeQueueRuntime); err == nil && ok && native.common.observer() == nil {
+		if local, ok := native.runtime.(*localQueue); ok && local.driver == DriverSync {
+			local.syncWorkMu.Lock()
+			err = local.syncPanic
+			local.syncWorkMu.Unlock()
+		}
+	}
 	if r.lifecycle != nil {
 		return errors.Join(r.lifecycle.ConfigurationError(), err)
 	}
