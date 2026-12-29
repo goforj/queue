@@ -792,3 +792,24 @@ func testWorkerpoolShutdownDrainsNestedJobs(t *testing.T, opts ...Option) {
 		t.Fatal("shutdown did not finish after descendant work quiesced")
 	}
 }
+
+func TestLocalQueueDelayedSyncPanic(t *testing.T) {
+	d := newLocalQueue(DriverSync)
+	d.Register("job:panic", func(context.Context, Job) error { panic("delayed job failed") })
+	d.Register("job:ok", func(context.Context, Job) error { return nil })
+	for _, name := range []string{"job:panic", "job:ok"} {
+		if err := d.Dispatch(t.Context(), NewJob(name).OnQueue("default").Delay(time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := d.Stats(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Failed("default") != 1 || stats.Processed("default") != 1 || stats.Active("default") != 0 || stats.Pending("default") != 0 {
+		t.Fatalf("expected one failure, one success and no outstanding jobs: %+v", stats)
+	}
+}

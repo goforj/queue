@@ -311,7 +311,11 @@ func (d *localQueue) enqueueNow(ctx context.Context, job Job, parsed jobOptions)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		metrics.Active++
 	})
-	err := d.runWithRetry(ctx, job, parsed)
+	run := d.runWithRetry
+	if parsed.delay > 0 {
+		run = d.runBackground
+	}
+	err := run(ctx, job, parsed)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		if metrics.Active > 0 {
 			metrics.Active--
@@ -557,16 +561,20 @@ func (d *localQueue) worker(workQueue <-chan queuedJob) {
 				workerCtx, cancel = context.WithTimeout(workerCtx, jobTimeout)
 				defer cancel()
 			}
-			func() {
-				defer func() {
-					if recovered := recover(); recovered != nil {
-						runErr = fmt.Errorf("panic: %v", recovered)
-					}
-				}()
-				runErr = d.runWithRetry(workerCtx, job.job, job.opts)
-			}()
+			runErr = d.runBackground(workerCtx, job.job, job.opts)
 		}()
 	}
+}
+
+// runBackground isolates handlers executing in queue-owned goroutines.
+// Immediate Sync calls still propagate panics to their caller.
+func (d *localQueue) runBackground(ctx context.Context, job Job, parsed jobOptions) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = handlerPanicError(recovered)
+		}
+	}()
+	return d.runWithRetry(ctx, job, parsed)
 }
 
 // validateEnqueue rejects work before uniqueness is claimed or an acceptance fact is committed.
