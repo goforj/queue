@@ -30,6 +30,7 @@ type localQueue struct {
 	shutdownOnce   sync.Once
 	workerWG       sync.WaitGroup
 
+	syncPanic       error
 	syncWorkMu      sync.Mutex
 	syncWorkPending int
 	syncWorkIdle    chan struct{}
@@ -311,11 +312,7 @@ func (d *localQueue) enqueueNow(ctx context.Context, job Job, parsed jobOptions)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		metrics.Active++
 	})
-	run := d.runWithRetry
-	if parsed.delay > 0 {
-		run = d.runBackground
-	}
-	err := run(ctx, job, parsed)
+	err := d.runWithRetry(ctx, job, parsed)
 	d.updateQueueMetrics(queueName, func(metrics *localQueueMetrics) {
 		if metrics.Active > 0 {
 			metrics.Active--
@@ -561,20 +558,9 @@ func (d *localQueue) worker(workQueue <-chan queuedJob) {
 				workerCtx, cancel = context.WithTimeout(workerCtx, jobTimeout)
 				defer cancel()
 			}
-			runErr = d.runBackground(workerCtx, job.job, job.opts)
+			runErr = d.runWithRetry(workerCtx, job.job, job.opts)
 		}()
 	}
-}
-
-// runBackground isolates handlers executing in queue-owned goroutines.
-// Immediate Sync calls still propagate panics to their caller.
-func (d *localQueue) runBackground(ctx context.Context, job Job, parsed jobOptions) (err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = handlerPanicError(recovered)
-		}
-	}()
-	return d.runWithRetry(ctx, job, parsed)
 }
 
 // validateEnqueue rejects work before uniqueness is claimed or an acceptance fact is committed.
@@ -596,7 +582,21 @@ func (d *localQueue) run(ctx context.Context, job Job) error {
 	return handler(ctx, job)
 }
 
-func (d *localQueue) runWithRetry(ctx context.Context, job Job, parsed jobOptions) error {
+// Recover outside the retry loop: a panicking handler may already have
+// performed side effects. Both local drivers account for the returned failure.
+func (d *localQueue) runWithRetry(ctx context.Context, job Job, parsed jobOptions) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = handlerPanicError(recovered)
+			if d.driver == DriverSync && parsed.delay > 0 {
+				d.syncWorkMu.Lock()
+				if d.syncPanic == nil {
+					d.syncPanic = fmt.Errorf("delayed Sync dispatch %s: %w", ResolveObservedJobMetadataFromJob(job).DispatchID, err)
+				}
+				d.syncWorkMu.Unlock()
+			}
+		}
+	}()
 	if ctx == nil {
 		ctx = context.Background()
 	}

@@ -17,7 +17,7 @@
 <!-- goforj:release-badges:end -->
     <a href="https://codecov.io/gh/goforj/queue"><img src="https://codecov.io/gh/goforj/queue/graph/badge.svg?token=40Z5UQATME"/></a>
 <!-- test-count:embed:start -->
-    <img src="https://img.shields.io/badge/unit_tests-454-brightgreen" alt="Unit tests (executed count)">
+    <img src="https://img.shields.io/badge/unit_tests-455-brightgreen" alt="Unit tests (executed count)">
     <img src="https://img.shields.io/badge/integration_tests-603-blue" alt="Integration tests (executed count)">
 <!-- test-count:embed:end -->
 
@@ -528,7 +528,9 @@ _ = q
 | **job** | job_succeeded | Logical job success committed; settlement-aware drivers publish the fact only after settlement. |
 | **job** | job_failed | A logical job reached permanent or exhausted failure. |
 
-Handler panics now emit `process_failed` before the original panic value is rethrown. This adds truthful failure telemetry without changing backend panic recovery or retry behavior.
+With an observer, a handler panic emits one `process_failed` event with the dispatch ID and cause. Sync and Workerpool stop the attempt without retrying it. Other backends retain their own panic handling.
+
+Immediate Sync dispatch returns the panic as an error. For delayed Sync jobs, dispatch still returns on acceptance. Without an observer, a successful drain through `Queue.Shutdown` reports the first delayed Sync panic with its dispatch ID. Use `errors.Is` to check the original error or install an observer to receive every failure.
 
 ## Examples
 

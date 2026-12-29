@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -811,5 +812,71 @@ func TestLocalQueueDelayedSyncPanic(t *testing.T) {
 	}
 	if stats.Failed("default") != 1 || stats.Processed("default") != 1 || stats.Active("default") != 0 || stats.Pending("default") != 0 {
 		t.Fatalf("expected one failure, one success and no outstanding jobs: %+v", stats)
+	}
+}
+
+func TestSyncHandlerPanic(t *testing.T) {
+	for _, delay := range []time.Duration{0, time.Millisecond} {
+		for _, observe := range []bool{true, false} {
+			var calls, failures atomic.Int32
+			sentinel := errors.New("handler failed")
+			var opts []Option
+			events := make(chan Event, 1)
+			if observe {
+				opts = append(opts, WithObserver(ObserverFunc(func(_ context.Context, e Event) {
+					if e.Kind == EventProcessFailed {
+						failures.Add(1)
+						select {
+						case events <- e:
+						default:
+						}
+					}
+				})))
+			}
+			q, err := NewSync(opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			q.Register("test:panic", func(context.Context, Message) error {
+				calls.Add(1)
+				panic(sentinel)
+			})
+			ctx := t.Context()
+			if err := q.StartWorkers(ctx); err != nil {
+				t.Fatal(err)
+			}
+			result, err := q.Dispatch(ctx, NewJob("test:panic").OnQueue("default").Retry(3).Delay(delay))
+			if delay == 0 {
+				if !errors.Is(err, sentinel) {
+					t.Fatalf("immediate error: %v", err)
+				}
+				stats, err := q.Stats(ctx)
+				if err != nil || stats.Active("default") != 0 || stats.Failed("default") != 1 {
+					t.Fatalf("stats: %+v, %v", stats, err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			shutdownErr := q.Shutdown(ctx)
+			if delay > 0 && !observe {
+				if !errors.Is(shutdownErr, sentinel) || result.DispatchID == "" || !strings.Contains(shutdownErr.Error(), result.DispatchID) {
+					t.Fatalf("lost delayed failure: %v", shutdownErr)
+				}
+			} else if shutdownErr != nil {
+				t.Fatal(shutdownErr)
+			}
+			if calls.Load() != 1 {
+				t.Fatalf("handler ran %d times", calls.Load())
+			}
+			if observe {
+				if failures.Load() != 1 {
+					t.Fatalf("got %d failure events", failures.Load())
+				}
+				e := <-events
+				if e.DispatchID == "" || e.DispatchID != result.DispatchID || !errors.Is(e.Err, sentinel) {
+					t.Fatalf("dispatch %+v, event %+v", result, e)
+				}
+			}
+		}
 	}
 }
