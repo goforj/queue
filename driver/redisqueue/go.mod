@@ -7,4 +7,6 @@ require (
 	goforj.dev/queue v0.8.0
 )
 
+require github.com/stretchr/testify v1.12.1 // indirect
+
 replace goforj.dev/queue => ../..
