@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/gomodule/redigo v1.9.3
-	goforj.dev/queue v0.8.0
+	goforj.dev/queue v0.8.3
 )
 
 require github.com/stretchr/testify v1.12.1 // indirect

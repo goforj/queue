@@ -3,8 +3,8 @@ module goforj.dev/queue/driver/sqlitequeue
 go 1.27.0
 
 require (
-	goforj.dev/queue v0.8.0
-	goforj.dev/queue/driver/sqlqueuecore v0.8.0
+	goforj.dev/queue v0.8.3
+	goforj.dev/queue/driver/sqlqueuecore v0.8.3
 	modernc.org/sqlite v1.64.0
 )
 

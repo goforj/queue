@@ -4,8 +4,8 @@ go 1.27.0
 
 require (
 	github.com/jackc/pgx/v5 v5.14.0
-	goforj.dev/queue v0.8.0
-	goforj.dev/queue/driver/sqlqueuecore v0.8.0
+	goforj.dev/queue v0.8.3
+	goforj.dev/queue/driver/sqlqueuecore v0.8.3
 )
 
 require (
